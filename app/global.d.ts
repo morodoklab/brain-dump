@@ -17,3 +17,49 @@ declare function Text(
 ): unknown
 
 declare module 'zosLoader:*'
+
+declare module '@zos/media' {
+  export const id: { RECORDER: number }
+  export const codec: { OPUS: number }
+
+  export interface Recorder {
+    event: { START: string | number; STOP: string | number }
+    setFormat(format: number, options: { target_file: string }): void
+    start(): void
+    stop(): void
+    getStatus(): number
+    addEventListener(event: string | number, callback: (result?: boolean) => void): void
+  }
+
+  export function create(idValue: number): Recorder
+}
+
+declare interface BufferLike {
+  readonly length: number
+  subarray(start: number, end?: number): BufferLike
+  toString(encoding?: string): string
+}
+
+declare const Buffer: {
+  from(data: ArrayBuffer | Uint8Array | string, encoding?: string): BufferLike
+  concat(list: BufferLike[], totalLength?: number): BufferLike
+}
+
+declare interface SideFetchResponse {
+  status?: number
+  body?: unknown
+  [key: string]: unknown
+}
+
+declare function fetch(input: string): Promise<SideFetchResponse>
+declare function fetch(options: {
+  url: string
+  method?: string
+  headers?: Record<string, string>
+  body?: string
+}): Promise<SideFetchResponse>
+
+declare function setTimeout(callback: () => void, delay?: number): number
+declare function clearTimeout(id: number): void
+declare function setInterval(callback: () => void, delay?: number): number
+declare function clearInterval(id: number): void

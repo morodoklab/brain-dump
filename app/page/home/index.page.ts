@@ -1,5 +1,6 @@
 import * as hmUI from '@zos/ui'
 import { px } from '@zos/utils'
+import { push } from '@zos/router'
 import { BasePage } from '@zeppos/zml/base-page'
 import { LAYOUT } from 'zosLoader:./index.page.[pf].layout.js'
 
@@ -42,11 +43,13 @@ Page(
       hmUI.createWidget(hmUI.widget.BUTTON, {
         ...LAYOUT.record,
         text: 'Record',
-        color: 0x8e8e93,
+        color: 0xffffff,
         text_size: LAYOUT.record.text_size,
-        normal_color: 0x1c1c1e,
-        press_color: 0x1c1c1e,
-        click_func: () => {}
+        normal_color: 0x0a84ff,
+        press_color: 0x0060df,
+        click_func: () => {
+          push({ url: 'page/record/index.page' })
+        }
       })
     },
 
