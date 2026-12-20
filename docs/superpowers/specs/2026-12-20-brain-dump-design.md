@@ -99,7 +99,7 @@ Tap Start and Stop on screen only. No hardware button binding in v1.
 
 **Storage on the watch**
 
-- `LocalStorage` key `pendingNotes`: array of `{ clientNoteId, path, recordedAt }`, cap 20 entries. At the cap, Record is disabled with a message to sync or discard pending notes.
+- `LocalStorage` key `pendingNotes`: array of `{ clientNoteId, path, recordedAt, status }`, where `status` is `pending` or `failed` (permanent error, Discard only), cap 20 entries. At the cap, Record is disabled with a message to sync or discard pending notes.
 - `LocalStorage` key `notesCache`: array of the last 50 ready notes (`id`, `clientNoteId`, `recordedAt`, `title`, `summary`) so the list works with the phone away.
 - Audio files live in `data://`. A file is deleted only after the backend returns the finished note (or the user confirms Discard).
 - `clientNoteId` is generated at stop time as `note-<epochMs>-<4 random hex chars>` and reused on every retry.
