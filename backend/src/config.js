@@ -11,6 +11,7 @@ function parseNonNegativeInt(raw, fallback, name) {
 
 export function loadConfig(env = process.env) {
   const port = parseNonNegativeInt(env.PORT, 3000, 'PORT')
+  const host = env.HOST || '127.0.0.1'
   const dataDir = env.DATA_DIR || './data'
   const dbPath = env.DB_PATH || `${dataDir}/brain-dump.db`
   const groqLlmModel = env.GROQ_LLM_MODEL || 'llama-3.3-70b-versatile'
@@ -22,6 +23,7 @@ export function loadConfig(env = process.env) {
 
   return {
     port,
+    host,
     dataDir,
     dbPath,
     groqLlmModel,
