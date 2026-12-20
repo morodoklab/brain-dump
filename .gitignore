@@ -12,5 +12,8 @@ zeus.build/
 # Backend runtime data
 backend/data/
 
+# Local harness settings
+.claude/settings.local.json
+
 # OS files
 .DS_Store
