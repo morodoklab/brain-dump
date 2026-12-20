@@ -1,0 +1,19 @@
+{
+  "name": "brain-dump-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Brain Dump voice notes Mini Program for Amazfit watches.",
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "build:js": "tsc -p tsconfig.build.json",
+    "build": "npm run build:js && zeus build"
+  },
+  "dependencies": {
+    "@zeppos/zml": "0.0.43"
+  },
+  "devDependencies": {
+    "@zeppos/device-types": "4.0.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2015",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowJs": true,
+    "lib": ["ES2015"],
+    "types": ["@zeppos/device-types"]
+  },
+  "include": ["app-side/**/*.ts", "setting/**/*.ts", "shared/**/*.ts", "utils/**/*.ts", "page/**/*.ts", "global.d.ts"]
+}
