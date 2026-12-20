@@ -26,5 +26,7 @@ export function loadConfig(env = process.env) {
     dbPath,
     groqLlmModel,
     rateLimitPerHour,
+    // TEMPORARY: Task 3 device capture toggle, removed at the end of Task 3.
+    devCapture: env.DEV_CAPTURE === '1',
   }
 }
