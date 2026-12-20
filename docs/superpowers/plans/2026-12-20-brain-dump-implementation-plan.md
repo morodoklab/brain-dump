@@ -13,6 +13,7 @@
 - No em dashes in prose you write.
 - Device steps are marked **[USER]**. The watch, the phone Zepp app, and the VPS need you; pause and ask when a task reaches one.
 - Pinned versions: `@zeppos/zml@0.0.43`, `@zeppos/device-types` latest at install time. Node 20+ (local is v24.19.0, npm 12.0.2, `zeus` is installed, the Linux simulator is at `/opt/simulator`, ffmpeg is available).
+- Zeus CLI 1.10.3 only bundles `.js` entries and does not transpile TypeScript. Always build the Mini Program with `npm run build` in `app/` (runs `tsc` to emit JS, then `zeus build`), and run `npm run build:js` before `zeus dev`. Generated `.js` files next to `.ts` sources are gitignored.
 
 ## Target file layout
 
@@ -100,7 +101,7 @@ app/
 5. Placeholder Home page renders title "Brain Dump" and a disabled "Record" widget inside `try/catch` that shows the error message on screen (page errors are silent otherwise).
 6. Minimal placeholder Side Service `AppSideService(BaseSideService({}))` and Settings App `AppSettingsPage({ build() { return View({}, [Text({}, 'Brain Dump')]) } })`.
 
-**Verify:** `cd app && npm install`, `zeus build` succeeds, and `zeus dev -t "Amazfit Bip 6"` (simulator running at `/opt/simulator/simulator`) shows the Home page. Pin the ZML version and stay on 0.0.43 if a newer release breaks `qjsc`.
+**Verify:** `cd app && npm install`, `npm run build` succeeds, and `npm run build:js` then `zeus dev -t "Amazfit Bip 6"` (simulator running at `/opt/simulator/simulator`) shows the Home page. Pin the ZML version and stay on 0.0.43 if a newer release breaks `qjsc`.
 
 **Commit:** `feat(app): scaffold Zepp OS Mini Program with placeholder home page`
 
@@ -222,7 +223,7 @@ app/
    - `onRun`: call `GET ${BACKEND_URL}/notes?limit=100`; on success replace `settingsStorage` `notes` with the list. Keep existing on failure.
 3. Config shape in storage: key `config` = JSON `{ "groqApiKey": "..." }`. Read it fresh on each `AUDIO_DONE` so Settings App edits take effect without restart.
 
-**Verify:** `cd app && node --test test/*.test.ts` passes; `zeus build` succeeds.
+**Verify:** `cd app && node --test test/*.test.ts` passes; `npm run build` succeeds.
 
 **Commit:** `feat(side-service): reassemble audio, upload with BYOK, mirror notes`
 
@@ -291,7 +292,7 @@ app/
 3. Card 2 "Notes": map `notes` newest first to `View` cards with title, date/time from `recordedAt`, and summary text. Single vertical `View` with bottom padding; no delete or edit controls.
 4. Keep the visual layout explicit: cards use `View` with background, borderRadius, padding. Section descriptions render after children, so do not rely on them.
 
-**Verify:** `zeus build` succeeds. **[USER]** Open the Mini Program settings inside the Zepp app on the phone, save a Groq key, confirm the warning disappears, and confirm notes appear after a recording syncs; clear the key, record, confirm the pending add-key message, restore key, retry.
+**Verify:** `npm run build` succeeds. **[USER]** Open the Mini Program settings inside the Zepp app on the phone, save a Groq key, confirm the warning disappears, and confirm notes appear after a recording syncs; clear the key, record, confirm the pending add-key message, restore key, retry.
 
 **Commit:** `feat(app): add settings app with Groq key form and notes list`
 

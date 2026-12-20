@@ -30,7 +30,7 @@ Scope
 How to work
 
 - Pure helpers in `app/shared/` get `node:test` tests run with Node 24 (`cd app && node --test test/*.test.ts`). Keep helper syntax erasable TypeScript.
-- Verify with `cd app && zeus build` and node tests. You may use the simulator only if it is already running; do not install packages globally or kill unrelated processes.
+- Zeus CLI 1.10.3 only bundles `.js` entries and does not transpile TypeScript. Verify with `cd app && npm run build` (runs tsc to emit JS, then `zeus build`) and node tests. Run `npm run build:js` before `zeus dev`. You may use the simulator only if it is already running; do not install packages globally or kill unrelated processes.
 - You cannot install on the real watch, scan QR codes, or drive the phone Zepp app. When a task reaches a **[USER]** device step, stop and report exactly what the user must do (`zeus preview`, what to tap, what to check).
 - Do not run `git commit` or `git push`.
 - Prose you write: no em dashes, no Claude/Anthropic attribution.
