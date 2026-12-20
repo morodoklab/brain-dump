@@ -41,7 +41,7 @@ These are fixed by Zepp OS and shape every decision below.
 
 - Watch Mini Program: record, timer, auto-stop, send progress, result, note list and detail, pending queue, local note cache.
 - Side Service: chunk reassembly, backend upload with user-configured URL and token, notes mirror in `settingsStorage`, refresh from backend.
-- Settings App: backend URL and token form; list of notes with title, date, summary.
+- Settings App: Groq API key form; list of notes with title, date, summary.
 - Backend on the user's VPS: Node service with Fastify, SQLite, OPUS decode with `opusscript`, Groq Whisper transcription, Groq chat model for title and summary, idempotent `POST /notes`.
 - Tests, deployment unit, and manual device checklist.
 
@@ -52,7 +52,7 @@ These are fixed by Zepp OS and shape every decision below.
 - Action items and tags. The LLM returns title and summary only.
 - Background or closed-app sync.
 - Editing or deleting notes from watch or phone.
-- Multi-user accounts, rate limiting, note sharing, per-user usage dashboards.
+- Multi-user accounts, note sharing, per-user usage dashboards. Only a basic per-IP rate limit is in v1.
 - App Marketplace submission. Developer preview installs (`zeus preview`) are enough for the hackathon.
 
 ## 4. Architecture
@@ -118,11 +118,13 @@ Runs as a ZML `BaseSideService` inside the Zepp app.
 
 **Configuration**
 
-Stored in `settingsStorage` key `config` as JSON `{ "backendUrl": "https://...", "apiToken": "...", "groqApiKey": "..." }`, written by the Settings App. All three fields are required for upload. Nothing secret is compiled into the bundle.
+The backend URL is a fixed constant `BACKEND_URL` in `shared/config.ts`, set once when the backend is hosted and compiled into the app. There is no URL field in the Settings App. Only a Groq API key is user-configured.
+
+`settingsStorage` key `config` holds JSON `{ "groqApiKey": "..." }`, written by the Settings App. The field is required for upload. Nothing secret is compiled into the bundle.
 
 **User-supplied Groq key (BYOK only).** The Side Service sends `groqApiKey` as the `X-Groq-Key` header on `POST /notes` only, over HTTPS. The backend requires this header, uses the key for that request's Whisper and chat calls, and never stores or logs it. The Side Service keeps the key in `settingsStorage` on the user's phone; it never appears in URLs, logs, or the watch messages.
 
-**Missing configuration.** If `backendUrl`, `apiToken`, or `groqApiKey` is empty, the Side Service does not upload; it replies with a config error and the watch keeps the note pending with "Set up backend in Zepp app settings". Recording and queuing still work without configuration.
+**Missing configuration.** If `groqApiKey` is empty, the Side Service does not upload; it replies with a config error and the watch keeps the note pending with "Add Groq API key in Zepp app settings". Recording and queuing still work without a key.
 
 **Request handlers (from the watch)**
 
@@ -134,7 +136,7 @@ Stored in `settingsStorage` key `config` as JSON `{ "backendUrl": "https://...",
 
 **Lifecycle**
 
-- `onRun`: if `backendUrl` and `apiToken` are set, call `GET /notes?limit=100` and replace `settingsStorage.notes` when it succeeds. This keeps the Settings App list complete even if the watch cache was cleared. If offline, keep the existing list.
+- `onRun`: call `GET /notes?limit=100` and replace `settingsStorage.notes` when it succeeds. This keeps the Settings App list complete even if the watch cache was cleared. If offline, keep the existing list.
 - Stale in-memory reassembly entries (no activity for 5 minutes) are discarded.
 - Maximum assembled audio size: 3 MB, matching the backend limit. Larger uploads are rejected before concatenation and the note is marked failed.
 
@@ -146,14 +148,14 @@ Stored in `settingsStorage` key `config` as JSON `{ "backendUrl": "https://...",
 
 Rendered inside the Zepp app for the Mini Program. Two sections:
 
-1. **Backend.** `TextInput` fields for Backend URL, API token, and **Groq API key**, and a Save button that writes `config` to `settingsStorage`. The Groq key hint reads "Required. Use your own Groq API key." Show a plain hint when any of the three fields is missing. The field is a standard plain-text `TextInput`; the Settings App component set has no masked input.
+1. **Groq API key.** One `TextInput` for the user's Groq API key and a Save button that writes `config` to `settingsStorage`. Hint reads "Required. Use your own Groq API key." Show a plain hint when the field is empty. The field is a standard plain-text `TextInput`; the Settings App component set has no masked input.
 2. **Notes.** Cards newest first, each with title, date and time, and summary text. Plain vertical `View` with bottom padding so the page scrolls. No edit or delete controls.
 
 No network calls happen here. The Settings App only reads and writes `settingsStorage`.
 
 ### 4.4 Backend
 
-Node 20+, Fastify, `better-sqlite3`, `opusscript`, `wav`. Deployed on the operator's VPS under systemd behind HTTPS (existing reverse proxy or Caddy). Environment variables: `API_TOKEN`, `PORT`, `DB_PATH`, `GROQ_LLM_MODEL`, `DATA_DIR`. The backend has no `GROQ_API_KEY` variable and stores no Groq key. `.env` is gitignored.
+Node 20+, Fastify, `better-sqlite3`, `opusscript`, `wav`. Deployed on the operator's VPS under systemd behind HTTPS (existing reverse proxy or Caddy). Environment variables: `PORT`, `DB_PATH`, `GROQ_LLM_MODEL`, `DATA_DIR`, `RATE_LIMIT_PER_HOUR` (per IP, default 20). The backend has no `GROQ_API_KEY` variable, stores no Groq key, and has no API token. `.env` is gitignored.
 
 **Groq key per request**
 
@@ -163,9 +165,11 @@ Node 20+, Fastify, `better-sqlite3`, `opusscript`, `wav`. Deployed on the operat
 
 **Endpoints**
 
-- `GET /health`: no auth, returns `{ "ok": true }`.
-- `POST /notes`: bearer auth. Body `{ clientNoteId, recordedAt, audioBase64 }`. Returns `201 { note }` on first success or `200 { note }` for a duplicate.
-- `GET /notes?limit=100`: bearer auth. Returns `{ notes }` newest first.
+- `GET /health`: returns `{ "ok": true }`.
+- `POST /notes`: body `{ clientNoteId, recordedAt, audioBase64 }`. Requires the `X-Groq-Key` header and is subject to the per-IP rate limit. Returns `201 { note }` on first success or `200 { note }` for a duplicate.
+- `GET /notes?limit=100`: returns `{ notes }` newest first.
+
+No endpoint uses an API token. Protection is BYOK (no Groq cost to the operator), a per-IP fixed-window rate limit on `POST /notes` in memory (429 when exceeded), and the 3 MB payload cap. Check key presence before rate limiting and rate limiting before decoding.
 
 **Processing pipeline for `POST /notes`**
 
@@ -182,8 +186,8 @@ Node 20+, Fastify, `better-sqlite3`, `opusscript`, `wav`. Deployed on the operat
 
 | Condition | Status | Side Service class |
 |---|---|---|
-| Missing or wrong bearer token (code `AUTH_FAILED`) | 401 | Config error: keep pending, show "Backend auth failed. Check settings" |
 | Groq key rejected (code `GROQ_KEY_INVALID`) | 401 | Config error: keep pending, show "Groq API key rejected. Check settings" |
+| Per-IP rate limit exceeded (code `RATE_LIMITED`) | 429 | Retryable: watch offers Retry or Later |
 | Missing `X-Groq-Key` header (code `GROQ_KEY_MISSING`) | 428 | Config error: keep pending, show "Add Groq API key in Zepp app settings" |
 | Malformed body | 400 | Permanent: watch offers Discard |
 | Audio over 3 MB | 413 | Permanent: watch offers Discard |
@@ -247,8 +251,8 @@ The watch keeps the `.opus` and `clientNoteId`. Retry resends from chunk 0. If t
 ## 7. Security
 
 - The backend stores no Groq key at all. Each user enters their own Groq key in the Settings App; it is stored in `settingsStorage` on their phone and sent per request over HTTPS in the `X-Groq-Key` header. It is used in memory for that call only and never persisted or logged on the server.
-- The bearer token for the Side Service is entered in the Settings App and stored in `settingsStorage`; neither token nor key is compiled into the bundle.
-- HTTPS is required for the backend URL; the Side Service rejects a non-HTTPS URL except localhost during development.
+- No API token exists. The only user secret is the Groq API key, stored in `settingsStorage` on the user's phone; nothing secret is compiled into the bundle.
+- `BACKEND_URL` must be HTTPS in release builds; a localhost override is allowed only in a development build.
 - `.gitignore` covers `.env`, `backend/data/`, `node_modules/`, `dist/`, and build caches before the first implementation commit.
 - Request body limit 5 MB; decoded audio limit 3 MB.
 
@@ -257,13 +261,14 @@ The watch keeps the `.opus` and `clientNoteId`. Retry resends from chunk 0. If t
 - Backend on the existing VPS: Node 20+, systemd unit running `node src/server.js`, `Restart=on-failure`, environment file outside git, listening on localhost, HTTPS terminated by the existing reverse proxy.
 - SQLite database and `data/failed/` live under `DATA_DIR`. A simple nightly `sqlite3 .backup` copy is optional and can be added later; it is not required for v1.
 - Mini Program installs on the Bip 6 through `zeus preview` QR in developer mode for development and for the hackathon demo.
+- Because `BACKEND_URL` is compiled into the app, moving the backend to a different domain requires rebuilding and reinstalling the Mini Program.
 
 ## 9. Testing
 
 **Backend**
 
 - Unit: custom container parser with valid, truncated, and garbage input; Opus decode to WAV against a real recorded `.opus` fixture and a WAV header check.
-- Routes with mocked Groq: first `POST /notes` creates; second with same `clientNoteId` returns the same note without a second Groq call; concurrent duplicate waits; validation failure returns 422; oversized audio returns 413; wrong token returns 401 `AUTH_FAILED`; missing `X-Groq-Key` returns 428 `GROQ_KEY_MISSING`; invalid Groq key maps to 401 `GROQ_KEY_INVALID`; the passed key is used for both Groq calls and is absent from logs; `GET /notes` ordering and limit.
+- Routes with mocked Groq: first `POST /notes` creates; second with same `clientNoteId` returns the same note without a second Groq call; concurrent duplicate waits; validation failure returns 422; oversized audio returns 413; missing `X-Groq-Key` returns 428 `GROQ_KEY_MISSING`; invalid Groq key maps to 401 `GROQ_KEY_INVALID`; the passed key is used for both Groq calls and is absent from logs; rate limit returns 429 after the configured count; `GET /notes` ordering and limit.
 - One opt-in live Groq test behind an environment flag, not run by default. The test environment may provide `TEST_GROQ_API_KEY` for that test only; the running service never reads it.
 - `curl` smoke test against the VPS: `/health`, auth rejection, and one real note.
 
@@ -277,7 +282,7 @@ The watch keeps the `.opus` and `clientNoteId`. Retry resends from chunk 0. If t
   4. Record with phone away or Bluetooth off: saved pending; bring phone near and open app: auto-send works.
   5. Turn on airplane mode mid-upload: note stays pending, resend succeeds, no duplicate note.
   6. Stop the backend: Retry or Later shown, Retry succeeds after restart.
-  7. Settings App: save backend URL, token, and your Groq key; notes list fills; list survives watch cache clear after Side Service refresh. Clear the Groq key, record a note, and confirm it stays pending with the add-key message; restore the key and confirm retry succeeds.
+  7. Settings App: save your Groq key; notes list fills; list survives watch cache clear after Side Service refresh. Clear the Groq key, record a note, and confirm it stays pending with the add-key message; restore the key and confirm retry succeeds.
   8. Kill the Zepp app mid-processing, reopen: note appears, no duplicate.
   9. Discard flow with confirm.
 
