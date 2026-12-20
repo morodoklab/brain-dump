@@ -1,0 +1,16 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Node and build output
+node_modules/
+dist/
+zeus.build/
+*.log
+
+# Backend runtime data
+backend/data/
+
+# OS files
+.DS_Store
