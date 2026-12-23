@@ -27,10 +27,10 @@ interface RecordModel {
 }
 
 interface RecordUi {
-  timer: { setProperty(prop: unknown, value: Record<string, unknown>): boolean }
-  message: { setProperty(prop: unknown, value: Record<string, unknown>): boolean }
-  recDot: { setProperty(prop: unknown, value: Record<string, unknown>): boolean }
-  button: { setProperty(prop: unknown, value: Record<string, unknown>): boolean }
+  timer: { setProperty(prop: unknown, value: unknown): boolean }
+  message: { setProperty(prop: unknown, value: unknown): boolean }
+  recDot: { setProperty(prop: unknown, value: unknown): boolean }
+  button: { setProperty(prop: unknown, value: unknown): boolean }
 }
 
 interface DoneReply {
@@ -216,12 +216,15 @@ Page(
       const model = this.model
       const ui = this.ui
       if (!model || !ui || model.destroyRequested) return
-      ui.timer.setProperty(hmUI.prop.MORE, { text: model.timerText })
-      ui.message.setProperty(hmUI.prop.MORE, { text: model.message })
+      ui.timer.setProperty(hmUI.prop.TEXT, model.timerText)
+      ui.message.setProperty(hmUI.prop.TEXT, model.message)
       const active =
         model.phase === 'starting' || model.phase === 'recording' || model.phase === 'stopping'
-      ui.recDot.setProperty(hmUI.prop.MORE, { color: active ? 0xff3b30 : 0x000000 })
-      ui.button.setProperty(hmUI.prop.MORE, { text: buttonLabel(model.phase) })
+      ui.recDot.setProperty(hmUI.prop.MORE, {
+        ...LAYOUT.recDot,
+        color: active ? 0xff3b30 : 0x000000
+      })
+      ui.button.setProperty(hmUI.prop.TEXT, buttonLabel(model.phase))
     },
 
     fail(message: string) {
@@ -268,7 +271,19 @@ Page(
         this.recorder.start()
       } catch (error) {
         this.fail('Start failed: ' + errorMessage(error))
+        return
       }
+      setTimeout(() => {
+        if (model.phase === 'starting' && !model.destroyRequested) {
+          let status = 'unknown'
+          try {
+            status = String(this.recorder ? this.recorder.getStatus() : 'no recorder')
+          } catch (error) {
+            status = 'status error: ' + errorMessage(error)
+          }
+          this.fail('Recorder did not start (status ' + status + ')')
+        }
+      }, 2500)
     },
 
     onRecorderStart(ok: boolean) {
