@@ -5,3 +5,6 @@
 /page/**/*.js
 /shared/*.js
 /utils/*.js
+
+# Simulator log written into the project directory
+/sim-debug.log

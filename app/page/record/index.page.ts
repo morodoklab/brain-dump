@@ -69,9 +69,11 @@ function buttonLabel(phase: Phase): string {
 
 Page(
   BasePage({
-    model: null as RecordModel | null,
-    recorder: null as ReturnType<typeof create> | null,
-    ui: null as RecordUi | null,
+    state: {
+      model: null as RecordModel | null,
+      recorder: null as ReturnType<typeof create> | null,
+      widgets: null as RecordUi | null
+    },
 
     onInit() {
       const model: RecordModel = {
@@ -87,12 +89,12 @@ Page(
         sentChunks: 0,
         totalChunks: 0
       }
-      this.model = model
+      this.state.model = model
       this.initRecorder()
     },
 
     initRecorder() {
-      const model = this.model
+      const model = this.state.model
       if (!model) return
       try {
         const recorder = create(id.RECORDER)
@@ -102,7 +104,7 @@ Page(
         recorder.addEventListener(recorder.event.STOP, () => {
           this.onRecorderStop()
         })
-        this.recorder = recorder
+        this.state.recorder = recorder
       } catch (error) {
         if (model) {
           model.phase = 'error'
@@ -113,8 +115,8 @@ Page(
 
     build() {
       try {
-        if (!this.model) {
-          this.model = {
+        if (!this.state.model) {
+          this.state.model = {
             phase: 'idle',
             path: null,
             clientNoteId: null,
@@ -187,7 +189,7 @@ Page(
           this.onPrimaryTap()
         }
       })
-      this.ui = {
+      this.state.widgets = {
         timer,
         message,
         recDot,
@@ -213,22 +215,43 @@ Page(
     },
 
     sync() {
-      const model = this.model
-      const ui = this.ui
+      const model = this.state.model
+      const ui = this.state.widgets
       if (!model || !ui || model.destroyRequested) return
-      ui.timer.setProperty(hmUI.prop.TEXT, model.timerText)
-      ui.message.setProperty(hmUI.prop.TEXT, model.message)
+      ui.timer.setProperty(hmUI.prop.MORE, {
+        ...LAYOUT.timer,
+        color: 0xffffff,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text_style: hmUI.text_style.NONE,
+        text: model.timerText
+      })
+      ui.message.setProperty(hmUI.prop.MORE, {
+        ...LAYOUT.message,
+        color: 0xffffff,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text_style: hmUI.text_style.WRAP,
+        text: model.message
+      })
       const active =
         model.phase === 'starting' || model.phase === 'recording' || model.phase === 'stopping'
       ui.recDot.setProperty(hmUI.prop.MORE, {
         ...LAYOUT.recDot,
         color: active ? 0xff3b30 : 0x000000
       })
-      ui.button.setProperty(hmUI.prop.TEXT, buttonLabel(model.phase))
+      ui.button.setProperty(hmUI.prop.MORE, {
+        ...LAYOUT.button,
+        color: 0xffffff,
+        text_size: LAYOUT.button.text_size,
+        normal_color: 0x0a84ff,
+        press_color: 0x0060df,
+        text: buttonLabel(model.phase)
+      })
     },
 
     fail(message: string) {
-      const model = this.model
+      const model = this.state.model
       if (!model || model.destroyRequested) return
       model.phase = 'error'
       model.message = message
@@ -236,7 +259,7 @@ Page(
     },
 
     onPrimaryTap() {
-      const model = this.model
+      const model = this.state.model
       if (!model) return
       if (model.phase === 'idle' || model.phase === 'done' || model.phase === 'error') {
         this.startRecording()
@@ -248,9 +271,9 @@ Page(
     },
 
     startRecording() {
-      const model = this.model
+      const model = this.state.model
       if (!model || model.destroyRequested) return
-      if (!this.recorder) {
+      if (!this.state.recorder) {
         this.fail('Recorder unavailable')
         return
       }
@@ -267,8 +290,8 @@ Page(
       model.message = 'Starting recorder...'
       this.sync()
       try {
-        this.recorder.setFormat(codec.OPUS, { target_file: path })
-        this.recorder.start()
+        this.state.recorder.setFormat(codec.OPUS, { target_file: path })
+        this.state.recorder.start()
       } catch (error) {
         this.fail('Start failed: ' + errorMessage(error))
         return
@@ -277,7 +300,7 @@ Page(
         if (model.phase === 'starting' && !model.destroyRequested) {
           let status = 'unknown'
           try {
-            status = String(this.recorder ? this.recorder.getStatus() : 'no recorder')
+            status = String(this.state.recorder ? this.state.recorder.getStatus() : 'no recorder')
           } catch (error) {
             status = 'status error: ' + errorMessage(error)
           }
@@ -287,7 +310,7 @@ Page(
     },
 
     onRecorderStart(ok: boolean) {
-      const model = this.model
+      const model = this.state.model
       if (!model || model.destroyRequested) return
       if (!ok) {
         this.fail('Recorder failed to start')
@@ -305,7 +328,7 @@ Page(
     },
 
     tick() {
-      const model = this.model
+      const model = this.state.model
       if (!model || model.destroyRequested || model.phase !== 'recording') return
       const elapsed = Math.floor((Date.now() - model.startAt) / 1000)
       if (elapsed >= MAX_SECONDS) {
@@ -319,7 +342,7 @@ Page(
     },
 
     stopRecording() {
-      const model = this.model
+      const model = this.state.model
       if (!model || model.destroyRequested) return
       if (model.phase !== 'recording') return
       if (model.intervalId !== null) {
@@ -330,15 +353,15 @@ Page(
       model.message = 'Stopping recorder...'
       this.sync()
       try {
-        if (!this.recorder) throw new Error('Recorder unavailable')
-        this.recorder.stop()
+        if (!this.state.recorder) throw new Error('Recorder unavailable')
+        this.state.recorder.stop()
       } catch (error) {
         this.fail('Stop failed: ' + errorMessage(error))
       }
     },
 
     onRecorderStop() {
-      const model = this.model
+      const model = this.state.model
       if (!model || model.destroyRequested) return
       if (model.phase !== 'stopping') return
       const path = model.path
@@ -353,7 +376,7 @@ Page(
     },
 
     sendRecording(path: string, clientNoteId: string, recordedAt: string) {
-      const model = this.model
+      const model = this.state.model
       if (!model || model.destroyRequested) return
       model.phase = 'sending'
       model.sentChunks = 0
@@ -382,7 +405,7 @@ Page(
       this.sync()
 
       const sendChunk = (seq: number): Promise<void> => {
-        const current = this.model
+        const current = this.state.model
         if (!current || current.destroyRequested) return Promise.resolve()
         if (seq >= total) {
           current.message = 'Waiting for backend...'
@@ -391,7 +414,7 @@ Page(
             method: 'AUDIO_DONE',
             params: { clientNoteId, recordedAt, total }
           }).then((reply) => {
-            const latest = this.model
+            const latest = this.state.model
             if (!latest || latest.destroyRequested) return
             const data = reply || {}
             if (data.error) {
@@ -416,7 +439,7 @@ Page(
           method: 'AUDIO_CHUNK',
           params: { clientNoteId, seq, total, data }
         }).then(() => {
-          const latest = this.model
+          const latest = this.state.model
           if (!latest || latest.destroyRequested) return
           latest.sentChunks = seq + 1
           latest.message = 'Sending ' + (seq + 1) + ' / ' + total
@@ -431,7 +454,7 @@ Page(
     },
 
     onDestroy() {
-      const model = this.model
+      const model = this.state.model
       if (model) {
         model.destroyRequested = true
         if (model.intervalId !== null) {
@@ -439,17 +462,17 @@ Page(
           model.intervalId = null
         }
         if (
-          this.recorder &&
+          this.state.recorder &&
           (model.phase === 'starting' || model.phase === 'recording')
         ) {
           try {
-            this.recorder.stop()
+            this.state.recorder.stop()
           } catch (error) {
             // ignore teardown errors
           }
         }
       }
-      this.ui = null
+      this.state.widgets = null
     }
   })
 )
