@@ -88,10 +88,11 @@ One repository, two deployables: the Mini Program (`zeus build` or `zeus preview
 
 **Pages**
 
-1. **Home.** Title, big **Record** button, sync banner when sending pending notes, and a list of recent notes newest first. Ready notes show title and local time, for example `Dec 20, 21:40`. Pending notes appear at the top with a "Waiting for phone" label. Tapping a note opens the note page; tapping Record goes to the record page and starts recording immediately. On page show: render `notesCache` immediately, request `GET_NOTES` from the Side Service if reachable and update the cache from the reply, then scan the pending queue and start sending oldest first.
-2. **Record.** Elapsed timer `00:00` counting up every second, red REC indicator, big **Stop** button, smaller **Discard** with a confirm tap, hint "Auto-stops at 1:00". Auto-stop at 60 seconds. If the page is destroyed mid-recording (back gesture, navigation), treat it as Stop and save. Stop writes `data://note-<timestamp>.opus`.
+1. **Record (entry page).** The app opens directly on the recording screen. No Home page and no separate Record button page. The screen shows the timer, REC indicator, hint, status message, Stop/Discard controls, and a small **Notes** control that opens the note list. Pending notes are sent automatically when the screen opens with the phone reachable: scan the pending queue and start sending oldest first.
+   Elapsed timer `00:00` counting up every second, red REC indicator, big **Stop** button, smaller **Discard** with a confirm tap, hint "Auto-stops at 1:00". Auto-stop at 60 seconds. If the page is destroyed mid-recording (back gesture, navigation), treat it as Stop and save. Stop writes `data://note-<timestamp>.opus`.
 3. **Processing.** Phase 1 shows "Sending N / M" with a progress bar while chunks go over BLE. Phase 2 shows "Transcribing..." while the backend runs. On success, replace with the note page. On retryable error, show "Retry" and "Later". On offline, show "Saved. Will send when phone is near" and return Home. Leaving the page does not cancel the upload; the Side Service finishes and saves the note, and the watch shows it on next open.
-4. **Note.** Title, recorded date and time, summary in a scrollable text area. In result mode, a **Done** button; on failure, **Retry** and **Later**, or **Discard** for permanent errors. In list mode, a back button. Read-only.
+4. **Notes list.** Title, sync banner, and rows from `notesCache` newest first (ready notes with title and local time; pending notes with "Waiting for phone" or failed status). On open: render `notesCache`, request `GET_NOTES` from the Side Service if reachable and update the cache, then start pending sync. Back to Record.
+5. **Note.** Title, recorded date and time, summary in a scrollable text area. In result mode, a **Done** button; on failure, **Retry** and **Later**, or **Discard** for permanent errors. In list mode, a back button. Read-only.
 
 **Recording control**
 

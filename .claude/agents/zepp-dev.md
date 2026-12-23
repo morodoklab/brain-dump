@@ -19,7 +19,8 @@ Platform facts that decide the design (do not fight them):
 - The watch Recorder produces a custom OPUS container (4-byte big-endian length, 4-byte header, payload), not Ogg. It is decoded on the backend.
 - `TransferFile` cannot be used for upload: the Side Service has no filesystem API. Read the file on the watch, send 3072-byte base64 chunks with sequential ZML requests, reassemble in the Side Service.
 - The Side Service has `fetch` and shared `settingsStorage`; the Settings App is a fixed component tree with no network and no clipboard.
-- Watch pages: use a normal property like `this.model`, never assign `this.state`. Wrap `build()` in `try/catch` while developing. Use `px()` and integers in widget options. Icons must exist under `assets/<target>.<st>/`.
+- With ZML BasePage, top-level custom properties on `this` (like `this.model`) are dropped by the page wrapper. Declare per-page fields inside the `state` object in BasePage options and mutate fields (`this.state.model`, `this.state.widgets`); never reassign `this.state`. Update widgets with `setProperty(hmUI.prop.MORE, fullOptions)` that re-pass geometry and style; partial `MORE` updates and `prop.TEXT` only did not refresh in the simulator. Wrap `build()` in `try/catch` while developing. Use `px()` and integers in widget options. Icons must exist under `assets/<target>.<st>/`.
+- The app opens directly on the Record screen; there is no Home or Record-button page (user request, 2026-12-24).
 - Recording start/stop is tap only on screen, auto-stop at 60 s, pending notes live on the watch and are sent only while the Mini Program is open.
 
 Scope
