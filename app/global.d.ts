@@ -16,6 +16,23 @@ declare function Text(
   content?: string
 ): unknown
 
+declare function TextInput(
+  props: Record<string, unknown>,
+  content?: unknown
+): unknown
+
+declare function Button(
+  props: Record<string, unknown>,
+  content?: unknown
+): unknown
+
+declare function Section(
+  props: Record<string, unknown>,
+  children?: unknown[]
+): unknown
+
+declare function Toast(props: Record<string, unknown>): unknown
+
 declare module 'zosLoader:*'
 
 declare module '@zos/media' {

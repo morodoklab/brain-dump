@@ -16,7 +16,14 @@
   "targets": {
     "default": {
       "module": {
-        "page": { "pages": ["page/record/index.page"] },
+        "page": {
+          "pages": [
+            "page/record/index.page",
+            "page/notes/index.page",
+            "page/processing/index.page",
+            "page/note/index.page"
+          ]
+        },
         "app-side": { "path": "app-side/index" },
         "setting": { "path": "setting/index" }
       },
