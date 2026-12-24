@@ -12,7 +12,7 @@
   "runtime": {
     "apiVersion": { "minVersion": "3.0", "compatible": "3.0", "target": "3.0" }
   },
-  "permissions": ["data:os.device.info", "device:os.local_storage"],
+  "permissions": ["data:os.device.info", "device:os.local_storage", "device:os.mic"],
   "targets": {
     "default": {
       "module": {
