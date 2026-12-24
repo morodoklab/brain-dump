@@ -1,0 +1,21 @@
+[Unit]
+Description=Brain Dump backend
+After=network.target
+
+[Service]
+Type=simple
+User=braindump
+Group=braindump
+WorkingDirectory=/opt/brain-dump/backend
+EnvironmentFile=/opt/brain-dump/backend/.env
+Environment=DATA_DIR=/var/lib/brain-dump
+ExecStart=/usr/bin/node src/server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/brain-dump
+
+[Install]
+WantedBy=multi-user.target

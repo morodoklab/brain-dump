@@ -1,0 +1,7 @@
+# Brain Dump backend reverse proxy.
+# Replace brain-dump.example.com with the real domain, copy this to
+# /etc/caddy/Caddyfile (or merge it into an existing Caddyfile), and reload Caddy.
+# Caddy obtains and renews HTTPS certificates automatically.
+brain-dump.example.com {
+	reverse_proxy 127.0.0.1:3000
+}
