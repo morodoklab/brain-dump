@@ -181,7 +181,7 @@ app/
    - Per-IP rate limit with `RATE_LIMIT_PER_HOUR=2`: third request returns 429 `RATE_LIMITED`; check happens after key presence and before decode.
    - Failed processing writes raw audio to `data/failed/<clientNoteId>.opus`; success writes no file.
    - `GET /notes?limit=` ordering, limit cap, and empty list.
-   - Log capture test: the `X-Groq-Key` value never appears in logs. Configure Fastify logger with `redact: ['req.headers["x-groq-key"]']` and register `trustProxy: true` so `req.ip` is the real client behind the VPS reverse proxy.
+   - Log capture test: the `X-Groq-Key` value never appears in logs. Configure Fastify logger with `redact: ['req.headers["x-groq-key"]']`. Register `trustProxy: '127.0.0.1'` (not `true`, which lets clients spoof the leftmost `X-Forwarded-For` value) so `req.ip` is the client address appended by the local reverse proxy. Prune expired rate-limit buckets.
 2. Implement route handlers in `buildApp({ config, store, groq, clock, logger })`. Error body shape always `{ "error": { "code": string, "message": string } }`. Codes: `GROQ_KEY_MISSING`, `GROQ_KEY_INVALID`, `RATE_LIMITED`, `INVALID_BODY`, `TOO_LARGE`, `UNDECODABLE_AUDIO`, `GROQ_FAILED`, `INTERNAL`.
 3. Rate limiter: in-memory fixed window keyed by `req.ip`, one hour, configurable count. Keep it in a small module inside `app.js` or `src/rateLimit.js`.
 
