@@ -14,7 +14,7 @@ const MAX_BODY_BYTES = 5 * 1024 * 1024
 const MAX_LIST_LIMIT = 100
 const RATE_WINDOW_MS = 60 * 60 * 1000
 const DEFAULT_RATE_LIMIT_PER_HOUR = 20
-const CLIENT_NOTE_ID_PATTERN = /^note-\d+-[0-9a-fA-F]{4}$/
+const CLIENT_NOTE_ID_PATTERN = /^note-\d{1,16}-[0-9a-fA-F]{4}$/
 const ISO_8601_PATTERN =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/
 const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/
@@ -91,14 +91,29 @@ function buildClock(clock) {
   return () => new Date()
 }
 
-function createRateLimiter({ limit, windowMs, getNow }) {
+export function createRateLimiter({ limit, windowMs, getNow }) {
   const buckets = new Map()
-  return function allow(ip) {
+  let lastPruneAt = getNow().getTime()
+
+  function prune(nowMs) {
+    if (nowMs - lastPruneAt < windowMs) {
+      return
+    }
+    for (const [key, bucket] of buckets) {
+      if (nowMs - bucket.windowStart >= windowMs) {
+        buckets.delete(key)
+      }
+    }
+    lastPruneAt = nowMs
+  }
+
+  function allow(ip) {
     if (!Number.isFinite(limit) || limit <= 0) {
       return true
     }
     const key = ip || 'unknown'
     const nowMs = getNow().getTime()
+    prune(nowMs)
     const bucket = buckets.get(key)
     if (!bucket || nowMs - bucket.windowStart >= windowMs) {
       buckets.set(key, { windowStart: nowMs, count: 1 })
@@ -109,6 +124,11 @@ function createRateLimiter({ limit, windowMs, getNow }) {
     }
     bucket.count += 1
     return true
+  }
+
+  return {
+    allow,
+    bucketCount: () => buckets.size,
   }
 }
 
@@ -217,14 +237,14 @@ export function buildApp({
 } = {}) {
   const app = Fastify({
     logger: normalizeLogger(logger),
-    trustProxy: true,
+    trustProxy: '127.0.0.1',
     bodyLimit: MAX_BODY_BYTES,
   })
 
   const getNow = buildClock(clock)
   const dataDir = config.dataDir || './data'
   const rateLimitPerHour = config.rateLimitPerHour ?? DEFAULT_RATE_LIMIT_PER_HOUR
-  const allowRequest = createRateLimiter({
+  const rateLimiter = createRateLimiter({
     limit: rateLimitPerHour,
     windowMs: RATE_WINDOW_MS,
     getNow,
@@ -386,7 +406,7 @@ export function buildApp({
         'The X-Groq-Key header is required',
       )
     }
-    if (!allowRequest(request.ip)) {
+    if (!rateLimiter.allow(request.ip)) {
       return sendError(
         reply,
         429,

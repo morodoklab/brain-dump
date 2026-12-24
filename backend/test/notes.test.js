@@ -237,6 +237,58 @@ test('concurrent duplicate waits for the in-flight note and makes one Groq call 
   assert.deepEqual(tmpAudioFiles(dataDir), [])
 })
 
+test('concurrent duplicate whose leader fails gets the same error with one Groq call', async (t) => {
+  let markEntered
+  const entered = new Promise((resolve) => {
+    markEntered = resolve
+  })
+  let release
+  const gate = new Promise((resolve) => {
+    release = resolve
+  })
+
+  const { app, store, calls, dataDir } = setup(t, {
+    transcribe: async () => {
+      markEntered()
+      await gate
+      throw new GroqError('Groq request failed with status 503')
+    },
+  })
+
+  let requestCount = 0
+  let markDuplicateEntered
+  const duplicateEntered = new Promise((resolve) => {
+    markDuplicateEntered = resolve
+  })
+  app.addHook('preHandler', async () => {
+    requestCount += 1
+    if (requestCount === 2) {
+      markDuplicateEntered()
+    }
+  })
+
+  const leader = postNotes(app, validBody())
+  await entered
+  const duplicate = postNotes(app, validBody())
+  await duplicateEntered
+  await new Promise((resolve) => setImmediate(resolve))
+  release()
+
+  const [leaderRes, duplicateRes] = await Promise.all([leader, duplicate])
+
+  assertErrorShape(leaderRes, 502, 'GROQ_FAILED')
+  assert.deepEqual(duplicateRes.json(), leaderRes.json())
+  assert.equal(duplicateRes.statusCode, 502)
+  assert.equal(calls.transcribe.length, 1)
+  assert.equal(calls.summarize.length, 0)
+  assert.equal(store.findByClientNoteId(DEFAULT_CLIENT_ID).status, 'failed')
+  assert.equal(
+    existsSync(failedAudioPath(dataDir, DEFAULT_CLIENT_ID)),
+    true,
+  )
+  assert.deepEqual(tmpAudioFiles(dataDir), [])
+})
+
 test('failed row is kept with audio and reprocessed on retry with the same clientNoteId', async (t) => {
   const clientNoteId = 'note-1700000000001-bcde'
   let attempt = 0
@@ -414,6 +466,18 @@ test('malformed bodies return 400 INVALID_BODY without creating rows', async (t)
   assert.deepEqual(store.list({ status: null }), [])
 })
 
+test('overlong clientNoteId returns 400 INVALID_BODY without creating a row', async (t) => {
+  const { app, store, calls } = setup(t)
+  const longId = `note-${'1'.repeat(17)}-ab12`
+
+  const res = await postNotes(app, validBody({ clientNoteId: longId }))
+
+  assertErrorShape(res, 400, 'INVALID_BODY')
+  assert.equal(calls.transcribe.length, 0)
+  assert.equal(calls.summarize.length, 0)
+  assert.deepEqual(store.list({ status: null }), [])
+})
+
 test('decoded audio over 3 MB returns 413 TOO_LARGE without decoding', async (t) => {
   const { app, store, calls } = setup(t)
   const tooLarge = Buffer.alloc(3 * 1024 * 1024 + 1, 0)
@@ -487,6 +551,32 @@ test('per-IP rate limit returns 429 after the configured count and resets after 
     validBody({ clientNoteId: 'note-1700000000009-dd55' }),
   )
   assert.equal(afterWindow.statusCode, 201)
+})
+
+test('spoofed X-Forwarded-For prefix does not create a fresh rate-limit bucket', async (t) => {
+  const { app } = setup(t, { rateLimitPerHour: 2 })
+  const realIp = '203.0.113.7'
+
+  const first = await postNotes(
+    app,
+    { bad: 1 },
+    { headers: { 'x-forwarded-for': `198.51.100.1, ${realIp}` } },
+  )
+  assertErrorShape(first, 400, 'INVALID_BODY')
+
+  const second = await postNotes(
+    app,
+    { bad: 1 },
+    { headers: { 'x-forwarded-for': `198.51.100.2, ${realIp}` } },
+  )
+  assertErrorShape(second, 400, 'INVALID_BODY')
+
+  const third = await postNotes(
+    app,
+    { bad: 1 },
+    { headers: { 'x-forwarded-for': `198.51.100.3, ${realIp}` } },
+  )
+  assertErrorShape(third, 429, 'RATE_LIMITED')
 })
 
 test('GET /notes returns an empty list without auth', async (t) => {
@@ -597,6 +687,10 @@ test('X-Groq-Key never appears in logs and transcript is not logged', async (t) 
     }),
   })
 
+  app.addHook('onRequest', async (request) => {
+    request.log.info({ headers: request.headers }, 'redaction probe')
+  })
+
   const success = await postNotes(app, validBody())
   assert.equal(success.statusCode, 201)
   const failure = await postNotes(
@@ -607,6 +701,7 @@ test('X-Groq-Key never appears in logs and transcript is not logged', async (t) 
 
   const logs = logChunks.join('')
   assert.ok(logs.length > 0, 'expected Fastify to emit request logs')
+  assert.ok(logs.includes('[REDACTED]'), 'expected logged headers to be redacted')
   assert.ok(!logs.includes(KEY), 'X-Groq-Key value leaked into logs')
   assert.ok(
     !logs.includes(secretTranscript),
