@@ -9,7 +9,7 @@ test('loadConfig applies defaults with no secret or token settings', () => {
     host: '127.0.0.1',
     dataDir: './data',
     dbPath: './data/brain-dump.db',
-    groqLlmModel: 'llama-3.3-70b-versatile',
+    groqLlmModel: 'openai/gpt-oss-20b',
     rateLimitPerHour: 20,
   })
   assert.equal('groqApiKey' in config, false)
@@ -45,7 +45,7 @@ test('loadConfig ignores GROQ_API_KEY and API_TOKEN environment variables', () =
     host: '127.0.0.1',
     dataDir: './data',
     dbPath: '/tmp/notes.db',
-    groqLlmModel: 'llama-3.3-70b-versatile',
+    groqLlmModel: 'openai/gpt-oss-20b',
     rateLimitPerHour: 20,
   })
   assert.ok(!JSON.stringify(config).includes('gsk_should_never_be_read'))

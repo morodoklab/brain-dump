@@ -16,7 +16,7 @@ export function loadConfig(env = process.env) {
   const host = env.HOST || '127.0.0.1'
   const dataDir = env.DATA_DIR || './data'
   const dbPath = env.DB_PATH || `${dataDir}/brain-dump.db`
-  const groqLlmModel = env.GROQ_LLM_MODEL || 'llama-3.3-70b-versatile'
+  const groqLlmModel = env.GROQ_LLM_MODEL || 'openai/gpt-oss-20b'
   const rateLimitPerHour = parseInteger(
     env.RATE_LIMIT_PER_HOUR,
     20,

@@ -17,7 +17,7 @@ test(
     )
     const { wav } = decodeToWav(container)
     const client = createGroqClient({
-      model: process.env.GROQ_LLM_MODEL || 'llama-3.3-70b-versatile',
+      model: process.env.GROQ_LLM_MODEL || 'openai/gpt-oss-20b',
     })
 
     const transcript = await client.transcribe(wav, apiKey)

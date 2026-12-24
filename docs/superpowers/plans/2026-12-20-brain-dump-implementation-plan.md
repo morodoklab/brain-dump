@@ -82,7 +82,7 @@ app/
 1. Create `backend/package.json` with `"type": "module"`, scripts `"start": "node src/server.js"`, `"test": "node --test"`, `"test:live": "LIVE_GROQ=1 node --test test/live.test.js"`.
 2. Install dependencies: `fastify better-sqlite3 opusscript wav`. No dotenv package; use `node --env-file=.env` for local dev and systemd `EnvironmentFile` on the VPS.
 3. Write `test/health.test.js` first: build the app with `buildApp({ config: testConfig })` and `app.inject({ method: 'GET', url: '/health' })` expects `200` and `{ ok: true }`.
-4. Implement `src/app.js` exporting `buildApp(deps)` (Fastify instance, routes registered, no listen). `src/server.js` reads config and listens on `PORT`. `src/config.js` reads env with defaults: `PORT=3000`, `DATA_DIR=./data`, `DB_PATH=${DATA_DIR}/brain-dump.db`, `GROQ_LLM_MODEL=llama-3.3-70b-versatile`, `RATE_LIMIT_PER_HOUR=20`. No `GROQ_API_KEY`, no `API_TOKEN`.
+4. Implement `src/app.js` exporting `buildApp(deps)` (Fastify instance, routes registered, no listen). `src/server.js` reads config and listens on `PORT`. `src/config.js` reads env with defaults: `PORT=3000`, `DATA_DIR=./data`, `DB_PATH=${DATA_DIR}/brain-dump.db`, `GROQ_LLM_MODEL=openai/gpt-oss-20b`, `RATE_LIMIT_PER_HOUR=20`. No `GROQ_API_KEY`, no `API_TOKEN`.
 5. `backend/.env.example` lists those five variables with safe defaults and no secrets.
 
 **Verify:** `cd backend && npm test` passes; `node src/server.js` plus `curl localhost:3000/health` returns `{"ok":true}`.

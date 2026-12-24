@@ -240,7 +240,7 @@ test('summarize uses the default chat model when none is provided', async () => 
   )
   const client = createGroqClient({ fetchImpl, sleep: async () => {} })
   await client.summarize('transcript', API_KEY)
-  assert.equal(JSON.parse(calls[0].init.body).model, 'llama-3.3-70b-versatile')
+  assert.equal(JSON.parse(calls[0].init.body).model, 'openai/gpt-oss-20b')
 })
 
 test('summarize retries once on invalid JSON then succeeds', async () => {
