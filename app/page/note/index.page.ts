@@ -2,6 +2,7 @@ import * as hmUI from '@zos/ui'
 import { px } from '@zos/utils'
 import { BasePage } from '@zeppos/zml/base-page'
 import { back, replace } from '@zos/router'
+import { GESTURE_RIGHT, offGesture, onGesture } from '@zos/interaction'
 import { LAYOUT } from 'zosLoader:./index.page.[pf].layout.js'
 import type { Note } from '../../shared/note.js'
 import { parseNote } from '../../shared/notes.js'
@@ -18,7 +19,7 @@ interface WidgetRef {
 }
 
 interface NoteUi {
-  action: WidgetRef
+  action: WidgetRef | null
 }
 
 function parseParams(raw: unknown): Record<string, any> {
@@ -72,6 +73,27 @@ Page(
         note: note,
         destroyRequested: false
       }
+      this.registerGestures()
+    },
+
+    onResume() {
+      this.registerGestures()
+    },
+
+    registerGestures() {
+      try {
+        onGesture({
+          callback: (event: number) => {
+            const model = this.state.model
+            if (event === GESTURE_RIGHT && model && !model.destroyRequested) {
+              this.onActionTap()
+            }
+            return true
+          }
+        })
+      } catch (error) {
+        // Gestures are optional.
+      }
     },
 
     build() {
@@ -95,7 +117,6 @@ Page(
       const summaryY = dateY + LAYOUT.date.h + 10
       const summaryHeight = Math.max(LAYOUT.summary.h, estimateHeight(summary, 26, 32))
       const contentHeight = Math.max(LAYOUT.screen.h, summaryY + summaryHeight + 30)
-      const actionLabel = model.mode === 'detail' ? 'Back' : 'Done'
 
       hmUI.createWidget(hmUI.widget.FILL_RECT, {
         x: 0,
@@ -114,18 +135,21 @@ Page(
         text_style: hmUI.text_style.NONE,
         text: 'Note'
       })
-      const action = hmUI.createWidget(hmUI.widget.BUTTON, {
-        ...LAYOUT.actionButton,
-        text: actionLabel,
-        color: 0xffffff,
-        text_size: LAYOUT.actionButton.text_size,
-        normal_color: 0x2c2c2e,
-        press_color: 0x1c1c1e,
-        radius: Math.round(px(10)),
-        click_func: () => {
-          this.onActionTap()
-        }
-      })
+      let action: WidgetRef | null = null
+      if (model.mode !== 'detail') {
+        action = hmUI.createWidget(hmUI.widget.BUTTON, {
+          ...LAYOUT.actionButton,
+          text: 'Done',
+          color: 0xffffff,
+          text_size: LAYOUT.actionButton.text_size,
+          normal_color: 0x2c2c2e,
+          press_color: 0x1c1c1e,
+          radius: Math.round(px(10)),
+          click_func: () => {
+            this.onActionTap()
+          }
+        })
+      }
       hmUI.createWidget(hmUI.widget.TEXT, {
         ...LAYOUT.noteTitle,
         h: titleHeight,
@@ -191,6 +215,11 @@ Page(
     },
 
     onDestroy() {
+      try {
+        offGesture()
+      } catch (error) {
+        // ignore
+      }
       const model = this.state.model
       if (model) model.destroyRequested = true
       this.state.widgets = null

@@ -663,6 +663,91 @@ test('GET /notes caps limit at 100', async (t) => {
   assert.equal(res.json().notes.length, 100)
 })
 
+test('GET /notes requires the configured notes token', async (t) => {
+  const { app, store } = setup(t, { config: { notesToken: 'secret-token-123' } })
+  insertReadyNote(store, {
+    clientNoteId: 'note-1700000000030-aa12',
+    title: 'Protected',
+    createdAt: '2026-12-20T10:00:00.000Z',
+    recordedAt: '2026-12-20T09:59:00.000Z',
+  })
+
+  const missing = await app.inject({ method: 'GET', url: '/notes' })
+  assertErrorShape(missing, 401, 'UNAUTHORIZED')
+
+  const wrong = await app.inject({ method: 'GET', url: '/notes?token=wrong' })
+  assertErrorShape(wrong, 401, 'UNAUTHORIZED')
+
+  const wrongHeader = await app.inject({
+    method: 'GET',
+    url: '/notes',
+    headers: { 'x-notes-token': 'wrong' },
+  })
+  assertErrorShape(wrongHeader, 401, 'UNAUTHORIZED')
+
+  const viaQuery = await app.inject({
+    method: 'GET',
+    url: '/notes?token=secret-token-123',
+  })
+  assert.equal(viaQuery.statusCode, 200)
+  assert.equal(viaQuery.json().notes[0].title, 'Protected')
+
+  const viaHeader = await app.inject({
+    method: 'GET',
+    url: '/notes?limit=10',
+    headers: { 'x-notes-token': 'secret-token-123' },
+  })
+  assert.equal(viaHeader.statusCode, 200)
+  assert.equal(viaHeader.json().notes[0].title, 'Protected')
+})
+
+test('GET / and HTML GET /notes serve the mobile notes page without note data', async (t) => {
+  const { app, store } = setup(t, { config: { notesToken: 'secret-token-123' } })
+  insertReadyNote(store, {
+    clientNoteId: 'note-1700000000031-bb13',
+    title: 'Hidden Title',
+    createdAt: '2026-12-20T10:00:00.000Z',
+    recordedAt: '2026-12-20T09:59:00.000Z',
+  })
+
+  for (const [url, headers] of [
+    ['/', {}],
+    ['/notes', { accept: 'text/html' }],
+  ]) {
+    const res = await app.inject({ method: 'GET', url, headers })
+    assert.equal(res.statusCode, 200)
+    assert.match(res.headers['content-type'], /text\/html/)
+    assert.match(res.body, /Brain Dump Notes/)
+    assert.ok(!res.body.includes('Hidden Title'))
+  }
+})
+
+test('notes token never appears in logs', async (t) => {
+  const logChunks = []
+  const stream = {
+    write(chunk) {
+      logChunks.push(chunk.toString())
+    },
+  }
+  const token = 'super_secret_notes_token_xyz'
+  const { app } = setup(t, {
+    logger: { level: 'debug', stream },
+    config: { notesToken: token },
+  })
+
+  const res = await app.inject({
+    method: 'GET',
+    url: `/notes?token=${token}`,
+    headers: { 'x-notes-token': token },
+  })
+  assert.equal(res.statusCode, 200)
+
+  const logs = logChunks.join('')
+  assert.ok(logs.length > 0)
+  assert.ok(!logs.includes(token), 'notes token leaked into logs')
+  assert.ok(logs.includes('[REDACTED]'))
+})
+
 test('X-Groq-Key never appears in logs and transcript is not logged', async (t) => {
   const logChunks = []
   const stream = {

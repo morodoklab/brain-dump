@@ -10,6 +10,7 @@ test('loadConfig applies defaults with no secret or token settings', () => {
     dataDir: './data',
     dbPath: './data/brain-dump.db',
     groqLlmModel: 'openai/gpt-oss-20b',
+    notesToken: '',
     rateLimitPerHour: 20,
   })
   assert.equal('groqApiKey' in config, false)
@@ -30,6 +31,7 @@ test('loadConfig reads overrides and derives DB_PATH from DATA_DIR', () => {
     dataDir: '/var/lib/brain-dump',
     dbPath: '/var/lib/brain-dump/brain-dump.db',
     groqLlmModel: 'custom-model',
+    notesToken: '',
     rateLimitPerHour: 50,
   })
 })
@@ -46,10 +48,16 @@ test('loadConfig ignores GROQ_API_KEY and API_TOKEN environment variables', () =
     dataDir: './data',
     dbPath: '/tmp/notes.db',
     groqLlmModel: 'openai/gpt-oss-20b',
+    notesToken: '',
     rateLimitPerHour: 20,
   })
   assert.ok(!JSON.stringify(config).includes('gsk_should_never_be_read'))
   assert.ok(!JSON.stringify(config).includes('token_should_never_be_read'))
+})
+
+test('loadConfig reads and trims NOTES_TOKEN', () => {
+  const config = loadConfig({ NOTES_TOKEN: '  secret-notes-token  ' })
+  assert.equal(config.notesToken, 'secret-notes-token')
 })
 
 test('loadConfig rejects invalid numeric settings', () => {

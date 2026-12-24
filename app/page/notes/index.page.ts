@@ -3,7 +3,14 @@ import { px } from '@zos/utils'
 import { BasePage } from '@zeppos/zml/base-page'
 import { back, push } from '@zos/router'
 import { addListener, removeListener } from '@zos/ble'
-import { createModal, MODAL_CONFIRM, showToast } from '@zos/interaction'
+import {
+  createModal,
+  MODAL_CONFIRM,
+  showToast,
+  GESTURE_RIGHT,
+  offGesture,
+  onGesture
+} from '@zos/interaction'
 import { LAYOUT } from 'zosLoader:./index.page.[pf].layout.js'
 import { CALL_TYPES, METHODS } from '../../shared/messages.js'
 import type { GetNotesReply } from '../../shared/messages.js'
@@ -61,7 +68,6 @@ interface NotesUi {
   list: WidgetRef
   banner: WidgetRef
   empty: WidgetRef
-  back: WidgetRef
 }
 
 function makeModel(): NotesModel {
@@ -147,6 +153,27 @@ Page(
       } catch (error) {
         // BLE status listener is optional.
       }
+      this.registerGestures()
+    },
+
+    onResume() {
+      this.registerGestures()
+    },
+
+    registerGestures() {
+      try {
+        onGesture({
+          callback: (event: number) => {
+            const model = this.state.model
+            if (event === GESTURE_RIGHT && model && !model.destroyRequested) {
+              this.goBack()
+            }
+            return true
+          }
+        })
+      } catch (error) {
+        // Gestures are optional.
+      }
     },
 
     build() {
@@ -175,18 +202,6 @@ Page(
         align_v: hmUI.align.CENTER_V,
         text_style: hmUI.text_style.NONE,
         text: 'Notes'
-      })
-      const backButton = hmUI.createWidget(hmUI.widget.BUTTON, {
-        ...LAYOUT.backButton,
-        text: 'Back',
-        color: 0xffffff,
-        text_size: LAYOUT.backButton.text_size,
-        normal_color: 0x2c2c2e,
-        press_color: 0x1c1c1e,
-        radius: Math.round(px(10)),
-        click_func: () => {
-          this.goBack()
-        }
       })
       const banner = hmUI.createWidget(hmUI.widget.TEXT, {
         ...LAYOUT.banner,
@@ -247,8 +262,7 @@ Page(
       this.state.widgets = {
         list: list as unknown as WidgetRef,
         banner,
-        empty,
-        back: backButton
+        empty
       }
     },
 
@@ -481,6 +495,11 @@ Page(
     },
 
     onDestroy() {
+      try {
+        offGesture()
+      } catch (error) {
+        // ignore
+      }
       const model = this.state.model
       if (model) {
         model.destroyRequested = true

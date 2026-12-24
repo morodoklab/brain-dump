@@ -1,7 +1,9 @@
 import Fastify from 'fastify'
+import { timingSafeEqual } from 'node:crypto'
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { decodeToWav, AudioFormatError } from './audio.js'
+import { renderNotesPage } from './notes-page.js'
 import {
   GroqError,
   GroqAuthError,
@@ -22,8 +24,12 @@ const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/
 const REDACT_PATHS = [
   'req.headers["x-groq-key"]',
   'req.headers["X-Groq-Key"]',
+  'req.headers["x-notes-token"]',
+  'req.headers["X-Notes-Token"]',
   'headers["x-groq-key"]',
   'headers["X-Groq-Key"]',
+  'headers["x-notes-token"]',
+  'headers["X-Notes-Token"]',
 ]
 
 class HttpError extends Error {
@@ -35,6 +41,25 @@ class HttpError extends Error {
   }
 }
 
+function redactTokenQuery(url) {
+  if (typeof url !== 'string') {
+    return url
+  }
+  return url.replace(/([?&]token=)[^&#]*/gi, '$1[REDACTED]')
+}
+
+function redactRequestSerializer(request) {
+  const headers = request && request.headers ? request.headers : {}
+  const socket = request && request.socket ? request.socket : undefined
+  return {
+    method: request && request.method,
+    url: redactTokenQuery(request && request.url),
+    host: headers.host,
+    remoteAddress: request && request.ip,
+    remotePort: socket ? socket.remotePort : undefined,
+  }
+}
+
 function normalizeLogger(logger) {
   if (!logger) {
     return false
@@ -43,15 +68,18 @@ function normalizeLogger(logger) {
     return {
       level: 'info',
       redact: { paths: REDACT_PATHS, censor: '[REDACTED]' },
+      serializers: { req: redactRequestSerializer },
     }
   }
   if (typeof logger !== 'object') {
     return false
   }
   const existing = logger.redact
+  const serializers = { ...(logger.serializers || {}), req: redactRequestSerializer }
   if (Array.isArray(existing)) {
     return {
       ...logger,
+      serializers,
       redact: {
         paths: [...new Set([...REDACT_PATHS, ...existing])],
         censor: '[REDACTED]',
@@ -62,6 +90,7 @@ function normalizeLogger(logger) {
     const existingPaths = Array.isArray(existing.paths) ? existing.paths : []
     return {
       ...logger,
+      serializers,
       redact: {
         ...existing,
         paths: [...new Set([...REDACT_PATHS, ...existingPaths])],
@@ -71,6 +100,7 @@ function normalizeLogger(logger) {
   }
   return {
     ...logger,
+    serializers,
     redact: { paths: REDACT_PATHS, censor: '[REDACTED]' },
   }
 }
@@ -242,7 +272,27 @@ export function buildApp({
   })
 
   const getNow = buildClock(clock)
+  const notesToken =
+    typeof config.notesToken === 'string' ? config.notesToken.trim() : ''
   const dataDir = config.dataDir || './data'
+  const renderPage = () => renderNotesPage()
+
+  function isNotesAuthorized(request) {
+    if (!notesToken) return true
+    const header = request.headers['x-notes-token']
+    const query = request.query ? request.query.token : undefined
+    const supplied =
+      typeof header === 'string' && header.trim()
+        ? header.trim()
+        : typeof query === 'string' && query.trim()
+          ? query.trim()
+          : ''
+    if (!supplied) return false
+    const left = Buffer.from(supplied)
+    const right = Buffer.from(notesToken)
+    if (left.length !== right.length) return false
+    return timingSafeEqual(left, right)
+  }
   const rateLimitPerHour = config.rateLimitPerHour ?? DEFAULT_RATE_LIMIT_PER_HOUR
   const rateLimiter = createRateLimiter({
     limit: rateLimitPerHour,
@@ -276,7 +326,19 @@ export function buildApp({
 
   app.get('/health', async () => ({ ok: true }))
 
+  app.get('/', async (request, reply) => {
+    return reply.type('text/html; charset=utf-8').send(renderPage())
+  })
+
   app.get('/notes', async (request, reply) => {
+    const accept =
+      typeof request.headers.accept === 'string' ? request.headers.accept : ''
+    if (accept.includes('text/html')) {
+      return reply.type('text/html; charset=utf-8').send(renderPage())
+    }
+    if (!isNotesAuthorized(request)) {
+      return sendError(reply, 401, 'UNAUTHORIZED', 'A valid notes token is required')
+    }
     let limit = MAX_LIST_LIMIT
     const rawLimit = request.query ? request.query.limit : undefined
     if (rawLimit !== undefined) {

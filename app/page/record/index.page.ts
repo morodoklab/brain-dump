@@ -1,9 +1,16 @@
 import * as hmUI from '@zos/ui'
 import { px } from '@zos/utils'
 import { BasePage } from '@zeppos/zml/base-page'
-import { push } from '@zos/router'
+import { exit, push } from '@zos/router'
 import { addListener, removeListener } from '@zos/ble'
-import { createModal, MODAL_CONFIRM } from '@zos/interaction'
+import {
+  createModal,
+  MODAL_CONFIRM,
+  GESTURE_LEFT,
+  GESTURE_RIGHT,
+  offGesture,
+  onGesture
+} from '@zos/interaction'
 import { statSync } from '@zos/fs'
 import { LAYOUT } from 'zosLoader:./index.page.[pf].layout.js'
 import { CALL_TYPES } from '../../shared/messages.js'
@@ -68,7 +75,6 @@ interface RecordUi {
   recDot: WidgetRef
   primary: WidgetRef
   discard: WidgetRef
-  notes: WidgetRef
   banner: WidgetRef
 }
 
@@ -85,7 +91,7 @@ function makeModel(skipInitialSync: boolean): RecordModel {
     startTimeoutId: null,
     syncRetryTimerId: null,
     timerText: '00:00',
-    message: 'Tap Start to record',
+    message: '',
     banner: '',
     pendingCount: 0,
     syncBusy: false,
@@ -157,6 +163,36 @@ Page(
       } catch (error) {
         // BLE status listener is optional; requests still report offline.
       }
+      this.registerGestures()
+    },
+
+    onResume() {
+      this.registerGestures()
+    },
+
+    registerGestures() {
+      try {
+        onGesture({
+          callback: (event: number) => {
+            const model = this.state.model
+            if (!model || model.destroyRequested || model.phase !== 'idle') {
+              return true
+            }
+            if (event === GESTURE_LEFT) {
+              this.onNotesTap()
+            } else if (event === GESTURE_RIGHT) {
+              try {
+                exit()
+              } catch (error) {
+                // ignore
+              }
+            }
+            return true
+          }
+        })
+      } catch (error) {
+        // Gestures are optional.
+      }
     },
 
     initRecorder() {
@@ -197,26 +233,6 @@ Page(
         ...LAYOUT.screen,
         color: 0x000000
       })
-      hmUI.createWidget(hmUI.widget.TEXT, {
-        ...LAYOUT.title,
-        color: 0xffffff,
-        align_h: hmUI.align.LEFT,
-        align_v: hmUI.align.CENTER_V,
-        text_style: hmUI.text_style.NONE,
-        text: 'Record'
-      })
-      const notes = hmUI.createWidget(hmUI.widget.BUTTON, {
-        ...LAYOUT.notesButton,
-        text: 'Notes',
-        color: 0xffffff,
-        text_size: LAYOUT.notesButton.text_size,
-        normal_color: 0x2c2c2e,
-        press_color: 0x1c1c1e,
-        radius: Math.round(px(10)),
-        click_func: () => {
-          this.onNotesTap()
-        }
-      })
       const recDot = hmUI.createWidget(hmUI.widget.FILL_RECT, {
         ...LAYOUT.recDot,
         color: 0x3a3a3c
@@ -243,7 +259,7 @@ Page(
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text_style: hmUI.text_style.WRAP,
-        text: 'Tap Start to record'
+        text: ' '
       })
       const primary = hmUI.createWidget(hmUI.widget.BUTTON, {
         ...LAYOUT.primary,
@@ -283,7 +299,6 @@ Page(
         recDot,
         primary,
         discard,
-        notes,
         banner
       }
     },
@@ -485,16 +500,6 @@ Page(
         press_color: 0x2c2c2e,
         radius: Math.round(px(10)),
         text: 'Discard'
-      })
-
-      ui.notes.setProperty(hmUI.prop.MORE, {
-        ...LAYOUT.notesButton,
-        color: 0xffffff,
-        text_size: LAYOUT.notesButton.text_size,
-        normal_color: 0x2c2c2e,
-        press_color: 0x1c1c1e,
-        radius: Math.round(px(10)),
-        text: 'Notes'
       })
 
       ui.banner.setProperty(hmUI.prop.MORE, {
@@ -817,6 +822,11 @@ Page(
     },
 
     onDestroy() {
+      try {
+        offGesture()
+      } catch (error) {
+        // ignore
+      }
       const model = this.state.model
       if (model) {
         model.destroyRequested = true

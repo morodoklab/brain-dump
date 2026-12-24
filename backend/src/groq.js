@@ -9,10 +9,13 @@ const MAX_HTTP_ATTEMPTS = 3
 const MAX_SUMMARY_ATTEMPTS = 2
 
 const SYSTEM_PROMPT = [
-  'You summarize voice notes.',
+  'You summarize short voice notes.',
   'Return ONLY strict JSON with exactly two string fields: {"title": string, "summary": string}.',
   'The title must be at most 8 words and at most 60 characters.',
-  'The summary must be 2 to 4 sentences and at most 80 words.',
+  'The summary must be 1 to 2 short sentences and at most 30 words.',
+  'Restate only what was said, in plain direct wording.',
+  'Never infer feelings, motives, opinions, or next steps that are not stated.',
+  'Do not repeat the title or add filler phrases.',
   'Write in English only.',
   'Do not include invented facts that are not in the transcript.',
 ].join(' ')
@@ -85,7 +88,7 @@ function validateSummary(value) {
     return null
   }
   const sentences = countSentences(summary)
-  if (sentences < 2 || sentences > 4 || countWords(summary) > 80) {
+  if (sentences < 1 || sentences > 2 || countWords(summary) > 30) {
     return null
   }
   return { title, summary }

@@ -32,7 +32,6 @@ interface ProcessingModel {
   recordedAt: string
   phase: Phase
   uiMode: UiMode
-  title: string
   message: string
   sent: number
   total: number
@@ -46,7 +45,6 @@ interface WidgetRef {
 }
 
 interface ProcessingUi {
-  title: WidgetRef
   message: WidgetRef
   progressBg: WidgetRef
   progressFill: WidgetRef
@@ -90,7 +88,6 @@ Page(
         recordedAt: typeof parsed.recordedAt === 'string' ? parsed.recordedAt : '',
         phase: 'reading',
         uiMode: 'none',
-        title: 'Sending',
         message: 'Reading recording...',
         sent: 0,
         total: 0,
@@ -116,14 +113,6 @@ Page(
       hmUI.createWidget(hmUI.widget.FILL_RECT, {
         ...LAYOUT.screen,
         color: 0x000000
-      })
-      const title = hmUI.createWidget(hmUI.widget.TEXT, {
-        ...LAYOUT.title,
-        color: 0xffffff,
-        align_h: hmUI.align.LEFT,
-        align_v: hmUI.align.CENTER_V,
-        text_style: hmUI.text_style.NONE,
-        text: 'Sending'
       })
       const message = hmUI.createWidget(hmUI.widget.TEXT, {
         ...LAYOUT.message,
@@ -166,7 +155,6 @@ Page(
         }
       })
       this.state.widgets = {
-        title,
         message,
         progressBg,
         progressFill,
@@ -196,14 +184,6 @@ Page(
       const model = this.state.model
       const ui = this.state.widgets
       if (!model || !ui || model.destroyRequested) return
-      ui.title.setProperty(hmUI.prop.MORE, {
-        ...LAYOUT.title,
-        color: 0xffffff,
-        align_h: hmUI.align.LEFT,
-        align_v: hmUI.align.CENTER_V,
-        text_style: hmUI.text_style.NONE,
-        text: model.title || 'Sending'
-      })
       ui.message.setProperty(hmUI.prop.MORE, {
         ...LAYOUT.message,
         color: 0xffffff,
@@ -212,23 +192,29 @@ Page(
         text_style: hmUI.text_style.WRAP,
         text: model.message || ' '
       })
+      const showProgress =
+        model.uiMode === 'none' &&
+        (model.phase === 'reading' ||
+          model.phase === 'sending' ||
+          model.phase === 'transcribing' ||
+          model.phase === 'done')
       let ratio = 0
-      if (model.phase === 'transcribing' || model.phase === 'reading') {
-        ratio = model.phase === 'transcribing' ? 1 : 0
-      } else if (model.total > 0) {
+      if (model.phase === 'transcribing') {
+        ratio = 1
+      } else if (model.phase === 'sending' && model.total > 0) {
         ratio = Math.min(1, Math.max(0, model.sent / model.total))
-      } else if (model.phase !== 'sending') {
-        ratio = model.phase === 'done' ? 1 : 0
+      } else if (model.phase === 'done') {
+        ratio = 1
       }
       const fillWidth = Math.max(1, Math.round(LAYOUT.progressBg.w * ratio))
       ui.progressBg.setProperty(hmUI.prop.MORE, {
         ...LAYOUT.progressBg,
-        color: 0x2c2c2e
+        color: showProgress ? 0x2c2c2e : 0x000000
       })
       ui.progressFill.setProperty(hmUI.prop.MORE, {
         ...LAYOUT.progressFill,
-        w: fillWidth,
-        color: 0x0a84ff
+        w: showProgress ? fillWidth : 1,
+        color: showProgress ? 0x0a84ff : 0x000000
       })
 
       let primaryLabel = ' '
@@ -283,14 +269,12 @@ Page(
       if (!model.clientNoteId || !model.path || !model.recordedAt) {
         model.phase = 'permanent'
         model.uiMode = 'discard'
-        model.title = 'Could not send'
         model.message = 'Recording details are missing. Discard it.'
         this.sync()
         return
       }
       model.phase = 'reading'
       model.uiMode = 'none'
-      model.title = 'Sending'
       model.message = 'Reading recording...'
       model.sent = 0
       model.total = 0
@@ -314,17 +298,14 @@ Page(
             const current = owner
             if (info.phase === 'reading') {
               current.phase = 'reading'
-              current.title = 'Sending'
               current.message = 'Reading recording...'
             } else if (info.phase === 'sending') {
               current.phase = 'sending'
-              current.title = 'Sending'
               current.sent = info.sent
               current.total = info.total
               current.message = 'Sending ' + info.sent + ' / ' + info.total
             } else {
               current.phase = 'transcribing'
-              current.title = 'Transcribing'
               if (info.total > 0) current.total = info.total
               current.sent = current.total
               current.message = 'Transcribing...'
@@ -344,7 +325,6 @@ Page(
           if (!isOwner()) return
           owner.phase = 'error'
           owner.uiMode = 'retry'
-          owner.title = 'Could not send'
           owner.message = 'Could not reach the backend. Try again.'
           this.sync()
         })
@@ -356,7 +336,6 @@ Page(
       if (outcome.kind === 'success') {
         model.phase = 'done'
         model.uiMode = 'none'
-        model.title = 'Done'
         model.message = 'Note ready'
         this.sync()
         replace({
@@ -369,7 +348,6 @@ Page(
       if (outcome.kind === 'offline') {
         model.phase = 'offline'
         model.uiMode = 'ok'
-        model.title = 'Saved'
         model.message = outcome.message || OFFLINE_MESSAGE
         this.sync()
         model.returnTimerId = setTimeout(() => {
@@ -379,7 +357,6 @@ Page(
       }
       const error = outcome.error
       model.error = error
-      model.title = 'Could not send'
       if (error.kind === 'permanent') {
         const fresh = loadPending()
         savePending(setPendingStatus(fresh, model.clientNoteId, 'failed'))

@@ -1,8 +1,10 @@
-# Zepp Voice Notes
+# Brain Dump
 
-A Zepp OS app for Amazfit watches: press once, speak a note, and get a transcript synced to your phone. Built and tested against the Amazfit Bip 6, but not tied to it — any Zepp OS watch that meets the API_LEVEL and hardware requirements below can run it.
+A Zepp OS app for Amazfit watches: press once, brain-dump a voice note, and get a transcript plus an AI summary synced to your phone and watch. Built and tested against the Amazfit Bip 6, but not tied to it — any Zepp OS watch that meets the API_LEVEL and hardware requirements below can run it.
 
 **Status:** concept — not built yet. This README is a first pass and will be revised.
+
+**Target:** Zepp OS 2026 Global Online Hackathon, Connectivity track (submissions close 2027-01-15).
 
 ## Device compatibility
 
@@ -17,18 +19,19 @@ Zepp OS Mini Programs target an **API_LEVEL**, not a specific watch. The build d
 
 1. The watch records OPUS audio to the Mini Program's data directory.
 2. The device app hands the file to the **Side Service** — a JS/TS component that runs inside the Zepp phone app — using the BLE TransferFile API.
-3. The Side Service calls the backend with `fetch`; the backend calls the ASR provider with the server-side API key.
-4. The transcript returns to the Side Service, then to the watch over the Messaging API; the Side Service also stores it for the phone-side list.
+3. The Side Service calls the backend with `fetch`; the backend decrypts/converts the audio, transcribes it with Groq Whisper, then asks an LLM for structured output: title, summary, action items, and tags.
+4. The result returns to the Side Service, then to the watch over the Messaging API; the Side Service also stores it for the phone-side list.
 5. A web/PWA list gives you the notes outside the Zepp app.
 
 **Important:** there is no direct HTTP API on the watch. Network requests are a Side Service capability, so the phone must be connected over Bluetooth for upload and sync.
 
 ```mermaid
 flowchart LR
-    W[Watch app<br/>record OPUS] -->|TransferFile| S[Side Service<br/>inside Zepp phone app]
+    W[Watch app<br/>record OPUS] -->|BLE chunks| S[Side Service<br/>inside Zepp phone app]
     S -->|fetch| B[Backend]
-    B --> A[ASR provider]
-    A --> B
+    B --> A[Groq Whisper<br/>transcribe]
+    A --> L[LLM<br/>summary + action items]
+    L --> B
     B --> S
     S -->|Messaging API| W
     S --> P[(Phone notes list / PWA)]
@@ -43,7 +46,8 @@ The ASR API key must not live on the watch. The backend also handles retries, OP
 - **Watch app:** Zepp OS Mini Program (TypeScript, Zeus CLI); `@zos/media` Recorder; `@zos/ble/TransferFile`
 - **Side Service:** JS/TS running inside the Zepp phone app; uses `fetch`, queues uploads, delivers transcripts
 - **Backend:** FastAPI (Python) or a small Node service; Postgres/SQLite; object storage for audio
-- **ASR:** OpenAI Whisper API, Deepgram, or Google Speech-to-Text — chosen on price and latency for Khmer and English
+- **ASR:** Groq Whisper (`whisper-large-v3`), English notes in v1; the watch's OPUS container must be repacked or decoded server-side first
+- **LLM:** Groq-hosted model for structured summary output (title, bullets, action items, tags) as JSON
 - **Phone list:** Side Service storage plus a web/PWA fallback
 
 ## Constraints and open questions
@@ -53,7 +57,7 @@ The ASR API key must not live on the watch. The backend also handles retries, OP
 - API key stays on the backend — never in the watch app or Side Service bundle.
 - iOS may suspend the Side Service in the background; test upload behavior with the app closed.
 - Offline queue: record now, transcribe when the phone is reachable.
-- Multilingual notes (Khmer/English) — pick an ASR that handles both, or detect language.
+- English notes only in v1; Khmer transcription and on-watch Khmer text are out of scope.
 - Note length, file size, and battery cost.
 - Which devices to officially target in `app.json` (minimum API_LEVEL, screen targets).
 

@@ -4,9 +4,14 @@ The backend runs as a Node 20+ systemd service on the VPS, listening on
 `127.0.0.1:3000` behind an HTTPS reverse proxy. SQLite and runtime files live
 under `/var/lib/brain-dump`.
 
-Bring-your-own-key (BYOK): the backend holds no Groq API key and no API token.
-Each `POST /notes` request must carry the user's key in the `X-Groq-Key` header.
-Never add `GROQ_API_KEY` or any token to `.env`.
+Bring-your-own-key (BYOK): the backend holds no Groq API key. Each `POST /notes`
+request must carry the user's key in the `X-Groq-Key` header. Never add
+`GROQ_API_KEY` to `.env`.
+
+The backend does hold one shared secret, `NOTES_TOKEN`, used to protect note
+reads: `GET /notes` requires it (query `?token=` or `X-Notes-Token` header), and
+the phone notes web page reads it from the URL. Set it in production. If it is
+left empty, `GET /notes` is open to anyone who knows the domain.
 
 Runtime files under `/var/lib/brain-dump`:
 
@@ -79,8 +84,15 @@ sudo npm ci --omit=dev
 
 ## 5. Create `.env`
 
-Write the environment file with the exact variables below. There is no Groq key
-and no API token.
+Generate a long random notes token (keep the output, you need it for the app
+build and the phone bookmark):
+
+```sh
+openssl rand -hex 24
+```
+
+Write the environment file with the exact variables below. Replace
+`<notes-token>` with the generated value. There is no Groq key.
 
 ```sh
 sudo tee /opt/brain-dump/backend/.env >/dev/null <<'EOF'
@@ -90,6 +102,7 @@ DATA_DIR=/var/lib/brain-dump
 DB_PATH=/var/lib/brain-dump/brain-dump.db
 GROQ_LLM_MODEL=openai/gpt-oss-20b
 RATE_LIMIT_PER_HOUR=20
+NOTES_TOKEN=<notes-token>
 EOF
 sudo chown root:braindump /opt/brain-dump/backend/.env
 sudo chmod 640 /opt/brain-dump/backend/.env
@@ -97,7 +110,9 @@ sudo chmod 640 /opt/brain-dump/backend/.env
 
 `HOST=127.0.0.1` keeps port 3000 private to the reverse proxy. Use `HOST=0.0.0.0`
 only for local LAN device testing, never in production. `RATE_LIMIT_PER_HOUR` is
-the per-IP limit on `POST /notes`.
+the per-IP limit on `POST /notes`. `NOTES_TOKEN` protects `GET /notes` and the
+phone notes page. The token is never written to logs: request URLs and headers
+are redacted.
 
 ## 6. Enable the systemd unit
 
@@ -116,7 +131,7 @@ sudo journalctl -u brain-dump -f
 ```
 
 Logs include `clientNoteId`, timings, and error codes. They never include the
-`X-Groq-Key` value, transcript text, or audio.
+`X-Groq-Key` value, the notes token, transcript text, or audio.
 
 ## 7. Put TLS in front with a reverse proxy
 
@@ -208,11 +223,22 @@ Expect the first line to be `428`, and the body to be:
 {"error":{"code":"GROQ_KEY_MISSING","message":"The X-Groq-Key header is required"}}
 ```
 
-Confirm `.env` contains no Groq key or token:
+Confirm the notes API rejects requests without the token and accepts it with
+the token (replace `<notes-token>`):
+
+```sh
+curl -sS -o /dev/null -w '%{http_code}\n' https://<domain>/notes
+curl -sS -o /dev/null -w '%{http_code}\n' "https://<domain>/notes?token=<notes-token>"
+```
+
+Expect `401` then `200`. Confirm `.env` contains no Groq key and has the token:
 
 ```sh
 sudo cat /opt/brain-dump/backend/.env
 ```
+
+Open the phone notes page: `https://<domain>/?token=<notes-token>`. On the
+phone, use Share then Add to Home Screen so it opens like an app.
 
 ## 9. Point the Mini Program at the backend (Task 13)
 
@@ -222,6 +248,8 @@ edit `app/shared/config.ts`:
 - Set `BACKEND_URL` to the HTTPS domain, for example `https://<domain>`.
 - Set `IS_DEV_BUILD` to `false` for the release build. This enforces HTTPS before
   the Side Service sends the `X-Groq-Key` header.
+- Set `NOTES_TOKEN` to the same `NOTES_TOKEN` value from the backend `.env` so
+  the Side Service can refresh the phone notes mirror with `GET /notes`.
 
 Then rebuild and reinstall on the watch:
 

@@ -17,3 +17,8 @@ backend/data/
 
 # OS files
 .DS_Store
+
+# Local docs and private notes
+docs/
+*.PNG
+.claude/

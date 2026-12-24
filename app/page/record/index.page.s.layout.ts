@@ -6,20 +6,6 @@ function p(value: number): number {
 
 export const LAYOUT = {
   screen: { x: 0, y: 0, w: p(390), h: p(450), angle: 0, radius: 0 },
-  title: {
-    x: p(24),
-    y: p(68),
-    w: p(230),
-    h: p(40),
-    text_size: p(30)
-  },
-  notesButton: {
-    x: p(282),
-    y: p(66),
-    w: p(84),
-    h: p(36),
-    text_size: p(20)
-  },
   recDot: {
     x: p(187),
     y: p(112),

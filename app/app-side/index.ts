@@ -1,5 +1,5 @@
 import { BaseSideService, settingsLib } from '@zeppos/zml/base-side'
-import { BACKEND_URL, IS_DEV_BUILD } from '../shared/config.js'
+import { BACKEND_URL, IS_DEV_BUILD, NOTES_TOKEN } from '../shared/config.js'
 import { CALL_TYPES, METHODS } from '../shared/messages.js'
 import type { Note } from '../shared/note.js'
 import type { ClassifiedError } from '../shared/notes.js'
@@ -328,7 +328,10 @@ AppSideService(
       pruneStale(Date.now())
       if (!isAllowedBackendUrl(BACKEND_URL, IS_DEV_BUILD)) return
       try {
-        fetch(BACKEND_URL + '/notes?limit=100').then(
+        fetch({
+          url: BACKEND_URL + '/notes?limit=100',
+          headers: { 'X-Notes-Token': NOTES_TOKEN }
+        }).then(
           (response) => {
             const status =
               response && typeof response.status === 'number' ? response.status : 200

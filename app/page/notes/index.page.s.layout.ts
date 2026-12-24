@@ -13,13 +13,6 @@ export const LAYOUT = {
     h: p(40),
     text_size: p(30)
   },
-  backButton: {
-    x: p(284),
-    y: p(66),
-    w: p(82),
-    h: p(36),
-    text_size: p(20)
-  },
   banner: {
     x: p(24),
     y: p(112),

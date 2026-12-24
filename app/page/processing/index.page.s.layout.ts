@@ -6,19 +6,12 @@ function p(value: number): number {
 
 export const LAYOUT = {
   screen: { x: 0, y: 0, w: p(390), h: p(450), angle: 0, radius: 0 },
-  title: {
-    x: p(24),
-    y: p(68),
-    w: p(342),
-    h: p(40),
-    text_size: p(30)
-  },
   message: {
     x: p(24),
-    y: p(120),
+    y: p(112),
     w: p(342),
-    h: p(72),
-    text_size: p(24)
+    h: p(96),
+    text_size: p(34)
   },
   progressBg: {
     x: p(24),

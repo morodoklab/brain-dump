@@ -225,8 +225,9 @@ test('summarize calls the chat endpoint with strict JSON prompt and validates ou
   assert.match(prompt, /summary/i)
   assert.match(prompt, /8 words/)
   assert.match(prompt, /60 characters/)
-  assert.match(prompt, /2 to 4 sentences/)
-  assert.match(prompt, /80 words/)
+  assert.match(prompt, /1 to 2 short sentences/)
+  assert.match(prompt, /30 words/)
+  assert.match(prompt, /infer feelings/)
   assert.match(prompt, /English only/)
   assert.match(prompt, /invented facts/)
   assert.match(prompt, /json/i)
@@ -268,9 +269,9 @@ test('summarize retries once on validation failures', async () => {
   const invalidOutputs = [
     { title: 'one two three four five six seven eight nine', summary: 'One. Two.' },
     { title: 'a'.repeat(61), summary: 'One. Two.' },
-    { title: 'Title', summary: 'Only one sentence.' },
-    { title: 'Title', summary: 'One. Two. Three. Four. Five.' },
-    { title: 'Title', summary: `${'word '.repeat(80)}end. Second.` },
+    { title: 'Title', summary: 'One. Two. Three.' },
+    { title: 'Title', summary: `${'word '.repeat(30)}end. Second.` },
+    { title: 'Title', summary: '' },
     { title: '', summary: 'One. Two.' },
     { title: 'Title' },
     { title: 5, summary: 'One. Two.' },
