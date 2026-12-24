@@ -7,6 +7,7 @@ export const MAX_AUDIO_BYTES = 3 * 1024 * 1024
 export const ERROR_MESSAGES = {
   configMissing: 'Add Groq API key in Zepp app settings',
   configInvalid: 'Groq API key rejected. Check settings',
+  backendUrl: 'Backend URL must use HTTPS. Check the app build.',
   rateLimited: 'Too many notes right now. Try again later',
   retryable: 'Could not reach the backend. Try again.',
   tooLarge: 'Recording is too large. Discard it.',
@@ -27,6 +28,31 @@ export interface ClassifiedError {
 
 export interface Config {
   groqApiKey: string
+}
+
+export function backendUrlError(): ClassifiedError {
+  return {
+    kind: 'config',
+    code: 'INSECURE_BACKEND_URL',
+    message: ERROR_MESSAGES.backendUrl
+  }
+}
+
+export function formatSyncProgress(
+  noteIndex: number,
+  noteTotal: number,
+  phase: string,
+  sent: number,
+  total: number
+): string {
+  const prefix = 'Sending ' + noteIndex + ' of ' + noteTotal
+  if (phase === 'sending') {
+    return prefix + ', chunk ' + sent + '/' + total
+  }
+  if (phase === 'transcribing') {
+    return prefix + ', transcribing...'
+  }
+  return prefix
 }
 
 export function parseConfig(raw: unknown): Config | null {
@@ -119,7 +145,41 @@ export function mergeNote<T extends { clientNoteId: string }>(
   return merged.slice(0, safeLimit)
 }
 
-export function sortNotesNewestFirst(list: Note[]): Note[] {
+export function mergeNoteLists<T extends { clientNoteId: string; recordedAt: string }>(
+  local: T[],
+  remote: T[],
+  limit: number = MAX_CACHED_NOTES
+): T[] {
+  const safeLocal = Array.isArray(local) ? local : []
+  const safeRemote = Array.isArray(remote) ? remote : []
+  const combined: T[] = []
+  const indexById: Record<string, number> = {}
+  const append = (list: T[]) => {
+    for (let index = 0; index < list.length; index += 1) {
+      const note = list[index]
+      if (!note || typeof note.clientNoteId !== 'string' || !note.clientNoteId) {
+        continue
+      }
+      const key = note.clientNoteId
+      if (Object.prototype.hasOwnProperty.call(indexById, key)) {
+        combined[indexById[key]] = note
+      } else {
+        indexById[key] = combined.length
+        combined.push(note)
+      }
+    }
+  }
+  append(safeLocal)
+  append(safeRemote)
+  const sorted = sortNotesNewestFirst(combined)
+  const safeLimit =
+    typeof limit === 'number' && limit >= 0 ? Math.floor(limit) : sorted.length
+  return sorted.slice(0, safeLimit)
+}
+
+export function sortNotesNewestFirst<T extends { recordedAt: string }>(
+  list: T[]
+): T[] {
   const decorated = list.map((note, index) => ({
     note,
     index,
@@ -209,5 +269,13 @@ export function isHttpsUrl(url: string, allowDev = false): boolean {
   ) {
     return true
   }
+  return false
+}
+
+export function isAllowedBackendUrl(url: string, isDevBuild: boolean): boolean {
+  if (typeof url !== 'string') return false
+  const trimmed = url.trim()
+  if (/^https:\/\/[^\s/]+/i.test(trimmed)) return true
+  if (isDevBuild && /^http:\/\/[^\s/]+/i.test(trimmed)) return true
   return false
 }

@@ -1,12 +1,14 @@
 import { BaseSideService, settingsLib } from '@zeppos/zml/base-side'
-import { BACKEND_URL } from '../shared/config.js'
+import { BACKEND_URL, IS_DEV_BUILD } from '../shared/config.js'
 import { CALL_TYPES, METHODS } from '../shared/messages.js'
 import type { Note } from '../shared/note.js'
 import type { ClassifiedError } from '../shared/notes.js'
 import {
   MAX_AUDIO_BYTES,
   MAX_NOTES,
+  backendUrlError,
   classifyError,
+  isAllowedBackendUrl,
   mergeNote,
   parseConfig,
   parseNote,
@@ -214,6 +216,10 @@ AppSideService(
         const entry = pending[clientNoteId]
         delete pending[clientNoteId]
 
+        if (!isAllowedBackendUrl(BACKEND_URL, IS_DEV_BUILD)) {
+          replyDoneError(res, backendUrlError())
+          return
+        }
         if (!config) {
           replyDoneError(res, classifyError(428, 'GROQ_KEY_MISSING'))
           return
@@ -320,6 +326,7 @@ AppSideService(
 
     onRun() {
       pruneStale(Date.now())
+      if (!isAllowedBackendUrl(BACKEND_URL, IS_DEV_BUILD)) return
       try {
         fetch(BACKEND_URL + '/notes?limit=100').then(
           (response) => {

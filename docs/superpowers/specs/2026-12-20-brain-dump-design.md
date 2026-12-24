@@ -32,7 +32,7 @@ These are fixed by Zepp OS and shape every decision below.
 - The watch Recorder produces OPUS at 16 kHz, mono, 16-bit PCM in a custom container: per packet, a 4-byte big-endian payload length, a 4-byte header, then the payload. It is not Ogg and `ffmpeg` cannot read it directly.
 - `TransferFile` cannot be used for upload. It delivers a file to the Side Service, but the Side Service has no filesystem API and cannot read the bytes. Audio is streamed from the watch as base64 chunks over BLE messaging (ZML).
 - The Side Service has no fs API but has persistent `settingsStorage`, shared with the Settings App. The Settings App is a fixed component tree rendered inside the Zepp app, not a webview: no clipboard API, no network, no custom HTML.
-- Reference device: Amazfit Bip 6, Zepp OS 5.0, API_LEVEL 4.2, 390 x 450 square, 2 buttons. The build targets `minVersion` 3.0 (Recorder, ZML, Settings App).
+- Reference device: Amazfit Bip 6, Zepp OS 5.0, API_LEVEL 4.2, 390 x 450 square, 2 buttons. The build targets `minVersion` 3.6 because `@zeppos/zml@0.0.43` requires 3.6 (Recorder alone needs 3.0; Bip 6 is 4.2).
 - Pin `@zeppos/zml` to `0.0.43`; `0.0.50` does not compile with the bundled `qjsc` in zeus-cli 1.10.3.
 
 ## 3. Scope

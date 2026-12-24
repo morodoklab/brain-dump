@@ -7,7 +7,7 @@ import { createModal, MODAL_CONFIRM } from '@zos/interaction'
 import { statSync } from '@zos/fs'
 import { LAYOUT } from 'zosLoader:./index.page.[pf].layout.js'
 import { CALL_TYPES } from '../../shared/messages.js'
-import { parseNote } from '../../shared/notes.js'
+import { formatSyncProgress, parseNote } from '../../shared/notes.js'
 import type { Note } from '../../shared/note.js'
 import {
   MAX_PENDING_NOTES,
@@ -339,6 +339,17 @@ Page(
           owner.banner = text
           this.sync()
         },
+        onProgress: (progress) => {
+          if (!isOwner()) return
+          owner.banner = formatSyncProgress(
+            progress.noteIndex,
+            progress.noteTotal,
+            progress.phase,
+            progress.sent,
+            progress.total
+          )
+          this.sync()
+        },
         onNoteSynced: () => {
           if (!isOwner()) return
           owner.pendingCount = pendingCount(loadPending())
@@ -513,10 +524,21 @@ Page(
       }
     },
 
+    stopRecorderSafely() {
+      const recorder = this.state.recorder
+      if (!recorder) return
+      try {
+        recorder.stop()
+      } catch (error) {
+        // ignore
+      }
+    },
+
     failStart(message: string) {
       const model = this.state.model
       if (!model || model.destroyRequested) return
       this.clearTimers()
+      this.stopRecorderSafely()
       if (model.path) {
         deleteRecordingFile(model.path)
       }
@@ -622,13 +644,7 @@ Page(
         return
       }
       if (model.phase !== 'starting') {
-        if (model.discardOnStop && this.state.recorder) {
-          try {
-            this.state.recorder.stop()
-          } catch (error) {
-            // ignore
-          }
-        }
+        this.stopRecorderSafely()
         return
       }
       model.phase = 'recording'

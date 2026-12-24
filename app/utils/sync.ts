@@ -8,6 +8,7 @@ import {
   MAX_CACHED_NOTES,
   OFFLINE_MESSAGE,
   classifyError,
+  formatSyncProgress,
   mergeNote,
   parseNote,
   toCacheNote
@@ -24,8 +25,15 @@ import {
   savePending
 } from './storage.js'
 
+export interface RequestOptions {
+  timeout?: number
+}
+
 export interface RequestPage {
-  request<T>(data: { method: string; params: Record<string, any> }): Promise<T>
+  request<T>(
+    data: { method: string; params: Record<string, any> },
+    options?: RequestOptions
+  ): Promise<T>
 }
 
 export interface SendProgress {
@@ -33,6 +41,11 @@ export interface SendProgress {
   sent: number
   total: number
   message: string
+}
+
+export interface SyncProgress extends SendProgress {
+  noteIndex: number
+  noteTotal: number
 }
 
 export type SendOutcome =
@@ -47,7 +60,7 @@ export interface SendCallbacks {
 }
 
 export interface SyncCallbacks {
-  onProgress?: (progress: SendProgress) => void
+  onProgress?: (progress: SyncProgress) => void
   onBanner?: (text: string) => void
   onNoteSynced?: (note: Note) => void
   onNoteFailed?: (entry: PendingNote, error: ClassifiedError) => void
@@ -223,14 +236,17 @@ export function sendSingleNote(
     if (!keepGoing()) return Promise.resolve({ kind: 'cancelled' })
     report({ phase: 'transcribing', sent: total, total: total, message: 'Transcribing...' })
     return page
-      .request<AudioDoneReply>({
-        method: METHODS.AUDIO_DONE,
-        params: {
-          clientNoteId: entry.clientNoteId,
-          recordedAt: entry.recordedAt,
-          total: total
-        }
-      })
+      .request<AudioDoneReply>(
+        {
+          method: METHODS.AUDIO_DONE,
+          params: {
+            clientNoteId: entry.clientNoteId,
+            recordedAt: entry.recordedAt,
+            total: total
+          }
+        },
+        { timeout: 120000 }
+      )
       .then(
         (reply): SendOutcome => {
           const data = reply || {}
@@ -333,12 +349,24 @@ export function syncPending(
       return Promise.resolve(finish())
     }
     const entry = pending[index]
-    banner('Sending ' + (index + 1) + ' of ' + pending.length)
+    const noteIndex = index + 1
+    const noteTotal = pending.length
+    banner(formatSyncProgress(noteIndex, noteTotal, 'reading', 0, 0))
     return sendSingleNote(
       page,
       entry,
       {
-        onProgress: callbacks.onProgress,
+        onProgress: (progress) => {
+          if (!callbacks.onProgress) return
+          callbacks.onProgress({
+            phase: progress.phase,
+            sent: progress.sent,
+            total: progress.total,
+            message: progress.message,
+            noteIndex: noteIndex,
+            noteTotal: noteTotal
+          })
+        },
         onSuccess: callbacks.onNoteSynced
       },
       keepGoing

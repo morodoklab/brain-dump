@@ -1,9 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  MAX_CACHED_NOTES,
+  backendUrlError,
   classifyError,
+  formatSyncProgress,
+  isAllowedBackendUrl,
   isHttpsUrl,
   mergeNote,
+  mergeNoteLists,
   parseConfig,
   parseNote,
   parseNotes,
@@ -46,6 +51,69 @@ test('mergeNote replaces by clientNoteId, prepends new notes, and trims', () => 
   assert.deepEqual(mergeNote(list, c, 0), [])
 })
 
+test('mergeNoteLists keeps the newest 50 when given 60 remote notes', () => {
+  const remote = []
+  for (let index = 0; index < 60; index += 1) {
+    remote.push({
+      clientNoteId: 'remote-' + index,
+      recordedAt: new Date(
+        Date.UTC(2026, 11, 20, 12, 0, 0) - index * 60000
+      ).toISOString(),
+      title: 'Remote ' + index,
+      summary: ''
+    })
+  }
+  const merged = mergeNoteLists([], remote, MAX_CACHED_NOTES)
+  assert.equal(merged.length, MAX_CACHED_NOTES)
+  assert.equal(merged[0].clientNoteId, 'remote-0')
+  assert.equal(merged[49].clientNoteId, 'remote-49')
+  assert.equal(
+    merged.some((item) => item.clientNoteId === 'remote-59'),
+    false
+  )
+  assert.deepEqual(
+    merged.map((item) => item.clientNoteId),
+    remote.slice(0, MAX_CACHED_NOTES).map((item) => item.clientNoteId)
+  )
+})
+
+test('mergeNoteLists dedupes by clientNoteId and prefers remote notes', () => {
+  const local = [
+    {
+      clientNoteId: 'dup',
+      recordedAt: '2026-12-20T12:00:00.000Z',
+      title: 'Local dup',
+      summary: ''
+    },
+    {
+      clientNoteId: 'local-only',
+      recordedAt: '2026-12-20T11:00:00.000Z',
+      title: 'Local only',
+      summary: ''
+    }
+  ]
+  const remote = [
+    {
+      clientNoteId: 'dup',
+      recordedAt: '2026-12-20T12:00:00.000Z',
+      title: 'Remote dup',
+      summary: ''
+    },
+    {
+      clientNoteId: 'remote-only',
+      recordedAt: '2026-12-20T13:00:00.000Z',
+      title: 'Remote only',
+      summary: ''
+    }
+  ]
+  const merged = mergeNoteLists(local, remote, 50)
+  assert.deepEqual(
+    merged.map((item) => item.clientNoteId),
+    ['remote-only', 'dup', 'local-only']
+  )
+  assert.equal(merged[1].title, 'Remote dup')
+})
+
 test('classifyError maps status and code to config, retryable, and permanent', () => {
   const missing = classifyError(428, 'GROQ_KEY_MISSING')
   assert.equal(missing.kind, 'config')
@@ -80,6 +148,40 @@ test('classifyError maps status and code to config, retryable, and permanent', (
 
   const undecodable = classifyError(422, 'UNDECODABLE_AUDIO')
   assert.equal(undecodable.kind, 'permanent')
+})
+
+test('isAllowedBackendUrl allows https always and http only in dev builds', () => {
+  assert.equal(isAllowedBackendUrl('https://brain.example.com', false), true)
+  assert.equal(isAllowedBackendUrl('https://brain.example.com/notes', true), true)
+  assert.equal(isAllowedBackendUrl('http://brain.example.com', false), false)
+  assert.equal(isAllowedBackendUrl('http://localhost:3000', false), false)
+  assert.equal(isAllowedBackendUrl('http://localhost:3000', true), true)
+  assert.equal(isAllowedBackendUrl('http://192.168.0.100:3000', true), true)
+  assert.equal(isAllowedBackendUrl('http://192.168.0.100:3000', false), false)
+  assert.equal(isAllowedBackendUrl('ftp://brain.example.com', true), false)
+  assert.equal(isAllowedBackendUrl('https://', true), false)
+  assert.equal(isAllowedBackendUrl('http://', true), false)
+  assert.equal(isAllowedBackendUrl('', true), false)
+})
+
+test('backendUrlError is a config error telling the user to check the build', () => {
+  const error = backendUrlError()
+  assert.equal(error.kind, 'config')
+  assert.equal(error.code, 'INSECURE_BACKEND_URL')
+  assert.equal(error.message, ERROR_MESSAGES.backendUrl)
+  assert.match(error.message, /HTTPS/)
+})
+
+test('formatSyncProgress builds queue and chunk banners', () => {
+  assert.equal(formatSyncProgress(1, 3, 'reading', 0, 0), 'Sending 1 of 3')
+  assert.equal(
+    formatSyncProgress(1, 3, 'sending', 12, 55),
+    'Sending 1 of 3, chunk 12/55'
+  )
+  assert.equal(
+    formatSyncProgress(2, 3, 'transcribing', 55, 55),
+    'Sending 2 of 3, transcribing...'
+  )
 })
 
 test('isHttpsUrl requires https and allows localhost only in dev mode', () => {

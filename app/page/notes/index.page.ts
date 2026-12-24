@@ -11,7 +11,8 @@ import type { Note } from '../../shared/note.js'
 import {
   MAX_CACHED_NOTES,
   MAX_NOTES,
-  mergeNote,
+  formatSyncProgress,
+  mergeNoteLists,
   parseNote,
   parseNotes,
   sortNotesNewestFirst,
@@ -333,11 +334,8 @@ Page(
           if (!model || model.destroyRequested) return
           const remote = reply && Array.isArray(reply.notes) ? parseNotes(reply.notes, MAX_NOTES) : []
           if (remote.length === 0) return
-          let merged = loadNotesCache()
-          for (let index = 0; index < remote.length; index += 1) {
-            merged = mergeNote(merged, toCacheNote(remote[index]), MAX_CACHED_NOTES)
-          }
-          merged = sortNotesNewestFirst(merged).slice(0, MAX_CACHED_NOTES)
+          const remoteCache = remote.map((note) => toCacheNote(note))
+          const merged = mergeNoteLists(loadNotesCache(), remoteCache, MAX_CACHED_NOTES)
           saveNotesCache(merged)
           this.reloadData()
         },
@@ -379,6 +377,17 @@ Page(
         onBanner: (text: string) => {
           if (!isOwner()) return
           owner.banner = text
+          this.refreshView()
+        },
+        onProgress: (progress) => {
+          if (!isOwner()) return
+          owner.banner = formatSyncProgress(
+            progress.noteIndex,
+            progress.noteTotal,
+            progress.phase,
+            progress.sent,
+            progress.total
+          )
           this.refreshView()
         },
         onNoteSynced: () => {

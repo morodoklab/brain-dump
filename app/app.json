@@ -10,7 +10,7 @@
     "description": "Record a short voice note, transcribe it, and summarize it."
   },
   "runtime": {
-    "apiVersion": { "minVersion": "3.0", "compatible": "3.0", "target": "3.0" }
+    "apiVersion": { "minVersion": "3.6", "compatible": "3.6", "target": "3.6" }
   },
   "permissions": ["data:os.device.info", "device:os.local_storage", "device:os.mic"],
   "targets": {
