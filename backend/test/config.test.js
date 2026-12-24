@@ -6,6 +6,7 @@ test('loadConfig applies defaults with no secret or token settings', () => {
   const config = loadConfig({})
   assert.deepEqual(config, {
     port: 3000,
+    host: '127.0.0.1',
     dataDir: './data',
     dbPath: './data/brain-dump.db',
     groqLlmModel: 'llama-3.3-70b-versatile',
@@ -18,12 +19,14 @@ test('loadConfig applies defaults with no secret or token settings', () => {
 test('loadConfig reads overrides and derives DB_PATH from DATA_DIR', () => {
   const config = loadConfig({
     PORT: '8080',
+    HOST: '0.0.0.0',
     DATA_DIR: '/var/lib/brain-dump',
     GROQ_LLM_MODEL: 'custom-model',
     RATE_LIMIT_PER_HOUR: '50',
   })
   assert.deepEqual(config, {
     port: 8080,
+    host: '0.0.0.0',
     dataDir: '/var/lib/brain-dump',
     dbPath: '/var/lib/brain-dump/brain-dump.db',
     groqLlmModel: 'custom-model',
@@ -39,6 +42,7 @@ test('loadConfig ignores GROQ_API_KEY and API_TOKEN environment variables', () =
   })
   assert.deepEqual(config, {
     port: 3000,
+    host: '127.0.0.1',
     dataDir: './data',
     dbPath: '/tmp/notes.db',
     groqLlmModel: 'llama-3.3-70b-versatile',

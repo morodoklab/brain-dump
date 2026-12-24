@@ -156,7 +156,7 @@ No network calls happen here. The Settings App only reads and writes `settingsSt
 
 ### 4.4 Backend
 
-Node 20+, Fastify, `better-sqlite3`, `opusscript`, `wav`. Deployed on the operator's VPS under systemd behind HTTPS (existing reverse proxy or Caddy). Environment variables: `PORT`, `DB_PATH`, `GROQ_LLM_MODEL`, `DATA_DIR`, `RATE_LIMIT_PER_HOUR` (per IP, default 20). The backend has no `GROQ_API_KEY` variable, stores no Groq key, and has no API token. `.env` is gitignored.
+Node 20+, Fastify, `better-sqlite3`, `opusscript`, `wav`. Deployed on the operator's VPS under systemd behind HTTPS (existing reverse proxy or Caddy). Environment variables: `PORT`, `HOST` (default `127.0.0.1`; use `0.0.0.0` only for local LAN device testing), `DB_PATH`, `GROQ_LLM_MODEL`, `DATA_DIR`, `RATE_LIMIT_PER_HOUR` (per IP, default 20). The backend has no `GROQ_API_KEY` variable, stores no Groq key, and has no API token. `.env` is gitignored.
 
 **Groq key per request**
 

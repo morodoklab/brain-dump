@@ -13,6 +13,7 @@ function parseInteger(raw, fallback, name, { min = 0, max = Number.MAX_SAFE_INTE
 
 export function loadConfig(env = process.env) {
   const port = parseInteger(env.PORT, 3000, 'PORT', { min: 0, max: 65535 })
+  const host = env.HOST || '127.0.0.1'
   const dataDir = env.DATA_DIR || './data'
   const dbPath = env.DB_PATH || `${dataDir}/brain-dump.db`
   const groqLlmModel = env.GROQ_LLM_MODEL || 'llama-3.3-70b-versatile'
@@ -25,6 +26,7 @@ export function loadConfig(env = process.env) {
 
   return {
     port,
+    host,
     dataDir,
     dbPath,
     groqLlmModel,

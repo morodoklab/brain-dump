@@ -5,8 +5,6 @@ import { createStore } from './store.js'
 import { createGroqClient } from './groq.js'
 import { recoverTempAudio } from './startup.js'
 
-const HOST = '127.0.0.1'
-
 export async function startServer({ config = loadConfig(), logger } = {}) {
   const store = createStore({ dbPath: config.dbPath })
   const resetCount = store.resetStaleProcessing()
@@ -20,7 +18,7 @@ export async function startServer({ config = loadConfig(), logger } = {}) {
   })
 
   try {
-    await app.listen({ port: config.port, host: HOST })
+    await app.listen({ port: config.port, host: config.host })
   } catch (err) {
     app.log.error(
       { errorCode: err.code || 'STARTUP_FAILED' },
@@ -42,7 +40,7 @@ export async function startServer({ config = loadConfig(), logger } = {}) {
       'moved leftover temp audio to failed',
     )
   }
-  app.log.info({ host: HOST, port: config.port }, 'brain-dump backend ready')
+  app.log.info({ host: config.host, port: config.port }, 'brain-dump backend ready')
   return { app, store, config }
 }
 
