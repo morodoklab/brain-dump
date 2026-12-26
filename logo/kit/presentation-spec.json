@@ -1,0 +1,40 @@
+{
+  "brand": "Brain Dump",
+  "tagline": "Press. Speak. Done.",
+  "deck_title": "logo kit",
+  "brief": "Brain Dump is a Zepp OS voice-note app for Amazfit watches: press once, say what is on your mind, and get a clean title and summary on your phone and watch. It should feel instant, light, clear, human and a little playful, and avoid the usual voice and AI clichés: microphones, waveform bars, sparkles and literal brains.",
+  "adjectives": ["instant", "light", "clear", "human", "playful"],
+  "criteria": "Success: recognisable at 16 px as an app icon and favicon, distinct from blue and purple voice/AI apps, works in one colour and on dark watch screens, and feels calm but alive.",
+  "nav": ["Features", "How it works", "GitHub"],
+  "brand_color": "#F2572B",
+  "greyscale": false,
+  "final": true,
+  "mockups": ["app-icon", "readme", "website", "social", "favicon-tab", "sticker"],
+  "concepts": [
+    {
+      "name": "Settled Wave",
+      "symbol": "masters/brain-dump-symbol.svg",
+      "lockup": "masters/brain-dump-horizontal.svg",
+      "stacked": "masters/brain-dump-stacked.svg",
+      "avatar": "variants/brain-dump-symbol-app-icon.svg",
+      "symbol_on_tile": "variants/brain-dump-symbol-white.svg",
+      "symbol_on_dark": "variants/brain-dump-symbol-white.svg",
+      "lockup_on_dark": "variants/brain-dump-horizontal-white.svg",
+      "stacked_on_dark": "variants/brain-dump-stacked-white.svg",
+      "idea": "The voice goes in wavy and settles into one steady line: speech in, a calm note out.",
+      "rationale": [
+        "A round-capped wave that flattens into a straight line: the product's promise in one silhouette.",
+        "Coral and warm ink stand apart from the blue and purple of voice and AI apps.",
+        "White wave on Wave Coral reads at 3.4 : 1; one-colour ink, white and coral versions all hold.",
+        "Pairs with a simplified small-size cut (fewer waves) for favicons and 16 px use."
+      ]
+    }
+  ],
+  "recommendation": "Settled Wave, chosen from round 1, now refined into a full kit: a fill-only symbol with a small-size cut, a custom drawn wordmark built from the same round geometry, horizontal and stacked lockups, Wave Coral and Ink, and a complete icon set.",
+  "next_steps": [
+    "Run a trademark and reverse-image search before launch; no legal clearance is implied.",
+    "Proof Wave Coral against a physical Pantone/CMYK guide before any print run.",
+    "Use the small-size cut below 48 px and the thinned white symbol on dark surfaces.",
+    "The wordmark is custom artwork: never retype it in a font, and never stretch or recolour it."
+  ]
+}
